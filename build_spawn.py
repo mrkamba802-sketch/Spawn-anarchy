@@ -517,7 +517,7 @@ def alpine_building(b,cx,cz,hw=8,hd=8,style="inn",front="south"):
             b.set(x,8,wz-1,"minecraft:spruce_trapdoor")
             b.set(x,8,wz+1,"minecraft:spruce_trapdoor")
 
-    # Triangular gable walls and steep pitched roof with snow lines.
+    # Triangular gable walls and a continuous, fully filled pitched roof.
     for rise in range(hw+1):
         left,right=cx-hw+rise,cx+hw-rise
         y=12+rise
@@ -527,17 +527,21 @@ def alpine_building(b,cx,cz,hw=8,hd=8,style="inn",front="south"):
         if rise in (2,4,6):
             b.set(cx,y,z1,glass)
             b.set(cx,y,z2,glass)
-        rx_l,rx_r=cx-hw-1+rise,cx+hw+1-rise
-        roof_y=13+rise
+
+    # Every x-slice of the gable roof is filled across the full building depth.
+    for x in range(x1-1,x2+2):
+        rise=hw+1-abs(x-cx)
+        roof_y=12+rise
+        facing="east" if x<cx else "west"
+        roof_state=f"{roof}[facing={facing},half=bottom,shape=straight,waterlogged=false]"
         for z in range(z1-2,z2+3):
-            block_l=f"minecraft:spruce_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"
-            block_r=f"minecraft:spruce_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"
-            b.set(rx_l,roof_y,z,block_l)
-            b.set(rx_r,roof_y,z,block_r)
-            if rise in (0,2,4,6):
-                b.set(rx_l,roof_y+1,z,"minecraft:snow")
-                b.set(rx_r,roof_y+1,z,"minecraft:snow")
-    b.fill(cx-1,13+hw,cz-1,cx+1,13+hw,cz+1,"minecraft:dark_oak_log[axis=z]")
+            b.set(x,roof_y,z,roof_state)
+            if rise in (0,3,6,9):
+                b.set(x,roof_y+1,z,"minecraft:snow")
+    # Dark timber eaves and a broad ridge beam finish the roof silhouette.
+    b.fill(x1-1,12,z1-2,x1-1,12,z2+2,"minecraft:dark_oak_planks")
+    b.fill(x2+1,12,z1-2,x2+1,12,z2+2,"minecraft:dark_oak_planks")
+    b.fill(cx-1,13+hw,cz-2,cx+1,13+hw,cz+2,"minecraft:dark_oak_log[axis=z]")
 
     # Dormer windows and a decorative ridge cap.
     for dx in (-5,5):
@@ -634,15 +638,16 @@ def npc_shop(b,cx,cz,side="west",accent="minecraft:red_wool"):
     else:
         b.fill(x1-3,9,cz-4,x1,9,cz+4,"minecraft:spruce_planks")
         b.fill(x1-3,10,cz-4,x1-1,10,cz+4,accent)
-    for rise in range(6):
+    # Continuous pitched roof over the full footprint, not separated roof ribs.
+    for x in range(cx-7,cx+8):
+        rise=6-abs(x-cx)
         y=12+rise
-        lx,rx=cx-7+rise,cx+7-rise
+        facing="east" if x<cx else "west"
+        stair=f"minecraft:spruce_stairs[facing={facing},half=bottom,shape=straight,waterlogged=false]"
         for z in range(z1-1,z2+2):
-            b.set(lx,y,z,"minecraft:spruce_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]")
-            b.set(rx,y,z,"minecraft:spruce_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]")
-            if rise in (0,2,4):
-                b.set(lx,y+1,z,"minecraft:snow")
-                b.set(rx,y+1,z,"minecraft:snow")
+            b.set(x,y,z,stair)
+            if rise in (0,2,4,6):
+                b.set(x,y+1,z,"minecraft:snow")
     b.fill(cx-1,18,z1-1,cx+1,18,z2+1,"minecraft:dark_oak_log[axis=z]")
     for x in (x1,x2):
         b.set(x,10,z1-1,"minecraft:lantern[hanging=false]")
@@ -680,17 +685,16 @@ def crystal_hall(b,cx,cz,slots):
         b.set(x,16,z2,"minecraft:lantern[hanging=false]")
     b.fill(cx-9,15,z2,cx+9,15,z2,"minecraft:dark_oak_log[axis=x]")
     b.fill(cx-8,16,z2,cx+8,16,z2,"minecraft:quartz_block")
-    # Tall gabled roof; each side is a full continuous sloped plane.
-    for rise in range(hd+1):
+    # A complete gabled roof: each z-slice spans the full width of the hall.
+    for z in range(cz-hd-1,cz+hd+2):
+        rise=hd+1-abs(z-cz)
         y=14+rise
-        front_z=cz-hd-1+rise
-        back_z=cz+hd+1-rise
-        b.fill(x1-2,y,front_z,x2+2,y,front_z,"minecraft:spruce_planks")
-        b.fill(x1-2,y,back_z,x2+2,y,back_z,"minecraft:spruce_planks")
+        facing="north" if z<cz else "south"
+        stair=f"minecraft:spruce_stairs[facing={facing},half=bottom,shape=straight,waterlogged=false]"
+        b.fill(x1-2,y,z,x2+2,y,z,stair)
         if rise in (0,3,6,9,12):
-            b.fill(x1-2,y+1,front_z,x2+2,y+1,front_z,"minecraft:snow")
-            b.fill(x1-2,y+1,back_z,x2+2,y+1,back_z,"minecraft:snow")
-    b.fill(cx-1,14+hd,cz-1,cx+1,14+hd,cz+1,"minecraft:dark_oak_log[axis=x]")
+            b.fill(x1-2,y+1,z,x2+2,y+1,z,"minecraft:snow")
+    b.fill(cx-1,15+hd,cz-2,cx+1,15+hd,cz+2,"minecraft:dark_oak_log[axis=x]")
     # Stone gable ends with a big rose window.
     for rise in range(hd+1):
         zf,zb=cz-hd+rise,cz+hd-rise
