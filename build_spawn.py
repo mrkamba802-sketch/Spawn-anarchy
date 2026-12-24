@@ -894,7 +894,7 @@ def build():
         "non_air_blocks":sum(value!=0 for value in b.blocks)
     }
     archive=export_world(b,OUT)
-    (OUT/"spawn_points.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+    (OUT/"spawn_points.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     preview_top(b,OUT/"winter_spawn_preview.png")
     preview_iso(b,OUT/"winter_spawn_preview_iso.png")
     return metadata,archive
