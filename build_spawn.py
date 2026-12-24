@@ -642,14 +642,12 @@ def build():
     market_stall(b, 123, 67, 1)
     market_stall(b, 57, 113, 2)
     market_stall(b, 123, 113, 3)
-    market_stall(b, 90, 62, 1)
-    market_stall(b, 90, 118, 0)
 
     # Frozen pond, bridge and small outdoor winter gathering spots.
     frozen_pond(b, 45, 122)
     ice_sculpture(b, 68, 91, "snow_golem")
     ice_sculpture(b, 112, 91, "ice_crystal")
-    music_stage(b, 90, 49)
+    music_stage(b, 70, 48)
     gift_piles(b)
 
     # Dense evergreen landscaping, raised planters and small benches.
@@ -710,7 +708,7 @@ def build():
         "world_spawn":{"x":90,"y":69,"z":132},
         "world_border":{"center_x":90,"center_z":90,"diameter":174},
         "case_positions":[{"x":x,"y":69,"z":z} for x,z in case_slots],
-        "npc_positions":[{"x":x,"y":69,"z":z,"facing":"east" if x<90 else "west"} for x,z in west_slots+east_slots],
+        "npc_positions":[{"x":x+3 if x<90 else x-3,"y":69,"z":z,"facing":"east" if x<90 else "west"} for x,z in west_slots+east_slots],
         "features":["large open plaza","giant decorated Christmas tree","five detailed alpine chalets and lodge","five case display points","six individual NPC booths","six individual covered NPC chalets","frozen pond and bridge","spruce groves","wide icy promenades","warm lantern lighting and dense street decor","four striped market kiosks","benches, formal planters, ice sculptures, gift piles, stage and overhead garlands"],
         "notes":["Vanilla blocks only","No sign spam","No exit to the ordinary survival world","NPC and case mechanics are connected separately through server plugins"],
         "palette_entries":len(b.palette),
