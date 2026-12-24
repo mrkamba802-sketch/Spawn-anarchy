@@ -35,6 +35,7 @@ jobs:
           mkdir -p package
           cp -a dist/Snowpine_Winter_Spawn package/Snowpine_Winter_Spawn
           cp dist/winter_spawn_preview.png package/winter_spawn_preview.png
+          cp dist/winter_spawn_preview_iso.png package/winter_spawn_preview_iso.png
           cp dist/spawn_points.json package/spawn_points.json
 
       - name: Upload import-ready ZIP
