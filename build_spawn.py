@@ -26,8 +26,8 @@ class Builder:
         self.palette = {"minecraft:air": 0}
         self.blocks = array("I", [0]) * (W * H * L)
         self.spawn = (CX + WORLD_OFFSET, BASE_Y + 7, 162 + WORLD_OFFSET)
-        self.border_center = (CX + WORLD_OFFSET, CZ + WORLD_OFFSET)
-        self.border_size = 220.0
+        self.border_center = (W//2 + WORLD_OFFSET, L//2 + WORLD_OFFSET)
+        self.border_size = 224.0
 
     def index(self, x, y, z):
         return y * self.L * self.W + z * self.W + x
@@ -985,6 +985,203 @@ def preview_iso(b,path):
     image.save(path)
 
 
+
+def glacier_waterfall(b,cx=165,cz=132):
+    """Frozen cascade, sculpted cliff, blue-ice pool and a walk-in crystal cave."""
+    lake_y=8
+    rx,rz=14,10
+
+    # Cut a shallow oval basin into the eastern foothill.
+    for z in range(cz-rz-2,cz+rz+3):
+        for x in range(cx-rx-2,cx+rx+3):
+            q=((x-cx)/rx)**2+((z-cz)/rz)**2
+            if q<=1.18:
+                for y in range(lake_y+1,40):
+                    b.set(x,y,z,"minecraft:air")
+            if q<=1.0:
+                b.set(x,lake_y-1,z,"minecraft:stone_bricks")
+                if q>.82:
+                    top="minecraft:packed_ice"
+                elif (x*7+z*11)%7==0:
+                    top="minecraft:ice"
+                else:
+                    top="minecraft:blue_ice"
+                b.set(x,lake_y,z,top)
+            elif q<=1.18:
+                b.set(x,lake_y,z,"minecraft:snow_block")
+
+    # Grow a rugged dark-stone escarpment behind the lake.
+    for z in range(cz-19,cz+20):
+        for x in range(cx+7,cx+31):
+            ground=terrain_height_at(x,z)
+            shape=max(0.0,1-abs(z-cz)/21)
+            crest=22+int(5*shape)+int(2*math.sin(z*.43+x*.12))
+            crest=max(ground,crest)
+            for y in range(ground+1,crest+1):
+                if y==crest:
+                    block="minecraft:snow_block"
+                elif y>=crest-2:
+                    block="minecraft:andesite"
+                elif (x+z+y)%11==0:
+                    block="minecraft:packed_ice"
+                else:
+                    block="minecraft:stone"
+                b.set(x,y,z,block)
+
+    # A dramatic frozen curtain descending from the rock lip into the lake.
+    face_x=cx+8
+    for z in range(cz-8,cz+9):
+        for y in range(lake_y+1,27):
+            distance=abs(z-cz)
+            if distance<=3:
+                block="minecraft:blue_ice" if (y+z)%4 else "minecraft:ice"
+            elif distance<=6:
+                block="minecraft:packed_ice" if (y+z)%3 else "minecraft:blue_ice"
+            else:
+                block="minecraft:stone"
+            b.set(face_x,y,z,block)
+            if distance<=5 and (y+z)%5==0:
+                b.set(face_x-1,y,z,"minecraft:ice")
+
+    # The upper lip is irregular, with long icicles and frozen side channels.
+    for z in range(cz-10,cz+11):
+        b.set(face_x,27,z,"minecraft:snow_block")
+        if abs(z-cz) in (4,7,9):
+            b.fill(face_x-1,22-(abs(z-cz)%3),z,face_x,26,z,"minecraft:packed_ice")
+        if z%3==0:
+            b.set(face_x-1,25,z,"minecraft:sea_lantern")
+
+    # Fan-shaped ice apron spreads the waterfall into the frozen lake.
+    for step in range(1,9):
+        x=face_x-step
+        width=3+step
+        for z in range(cz-width,cz+width+1):
+            if abs(z-cz)<=width:
+                b.set(x,lake_y,z,"minecraft:blue_ice" if (x+z)%4 else "minecraft:packed_ice")
+    # Snowy boulders and pine clusters frame both banks.
+    for x,z in [(cx-15,cz-8),(cx-15,cz+8),(cx+13,cz-13),(cx+16,cz+12)]:
+        b.fill(x-2,lake_y+1,z-2,x+2,lake_y+3,z+2,"minecraft:stone")
+        b.set(x,lake_y+4,z,"minecraft:snow_block")
+        fir_tree(b,x,z,8,2,base_y=lake_y+4)
+
+    # Carve a real chamber behind the eastern cliff, reached from a framed cave mouth.
+    cave_cx=face_x+10
+    cave_cz=cz+9
+    for x in range(cave_cx-7,cave_cx+8):
+        for z in range(cave_cz-7,cave_cz+8):
+            for y in range(lake_y+1,20):
+                q=((x-cave_cx)/7.0)**2+((z-cave_cz)/7.0)**2+((y-14)/5.0)**2
+                if q<=1:
+                    b.set(x,y,z,"minecraft:air")
+    # Smooth frozen floor, crystal pillars, wall ribs and a soft light ceiling.
+    b.fill(cave_cx-5,lake_y,cave_cz-5,cave_cx+5,lake_y,cave_cz+5,"minecraft:packed_ice")
+    for x,z in [(cave_cx-4,cave_cz-3),(cave_cx+4,cave_cz-3),
+                (cave_cx-4,cave_cz+3),(cave_cx+4,cave_cz+3)]:
+        b.fill(x,lake_y+1,z,x,lake_y+4,z,"minecraft:amethyst_block")
+        b.set(x,lake_y+5,z,"minecraft:sea_lantern")
+    for z in range(cave_cz-5,cave_cz+6,2):
+        b.set(cave_cx,lake_y+5,z,"minecraft:glowstone")
+    # West-facing entrance arch framed in calcite and blue ice.
+    entrance_x=face_x
+    for z in (cave_cz-7,cave_cz+7):
+        b.fill(entrance_x,lake_y+1,z,entrance_x,lake_y+8,z,"minecraft:calcite")
+        b.set(entrance_x,lake_y+9,z,"minecraft:packed_ice")
+    b.fill(entrance_x,lake_y+9,cave_cz-6,entrance_x,lake_y+9,cave_cz+6,"minecraft:packed_ice")
+    b.fill(entrance_x,lake_y+10,cave_cz-4,entrance_x,lake_y+10,cave_cz+4,"minecraft:blue_ice")
+    b.set(entrance_x-1,lake_y+5,cave_cz,"minecraft:sea_lantern")
+    # A small crystal cluster makes the chamber a destination, not an empty hole.
+    b.fill(cave_cx-1,lake_y+1,cave_cz,cave_cx+1,lake_y+1,cave_cz,"minecraft:amethyst_block")
+    b.fill(cave_cx,lake_y+2,cave_cz-1,cave_cx,lake_y+6,cave_cz-1,"minecraft:amethyst_block")
+    b.fill(cave_cx+2,lake_y+2,cave_cz+1,cave_cx+2,lake_y+5,cave_cz+1,"minecraft:amethyst_block")
+
+
+def case_palace_approach(b,cx=90,cz=24):
+    """Grand broad staircase, side buttresses and crystal lanterns for the case palace."""
+    # The hall front is at z=cz+14. Descend from its raised floor toward the plaza.
+    for z in range(cz+15,cz+39):
+        desired=max(terrain_height_at(cx,z)+1,14-(z-(cz+15))//2)
+        for x in range(cx-14,cx+15):
+            ground=terrain_height_at(x,z)
+            if desired>ground+1:
+                b.fill(x,ground+1,z,x,desired-1,z,"minecraft:stone_bricks")
+            state="minecraft:stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]"
+            if (x-cx)%7==0:
+                state="minecraft:polished_andesite"
+            b.set(x,desired,z,state)
+        # Side retaining walls with regular buttresses.
+        for x in (cx-15,cx+15):
+            ground=terrain_height_at(x,z)
+            b.fill(x,ground+1,z,x,desired+1,z,"minecraft:stone_bricks")
+            if z%4==0:
+                b.fill(x-1,ground+1,z,x+1,desired,z,"minecraft:stone_bricks")
+        if z%5==0:
+            for x in (cx-16,cx+16):
+                ground=terrain_height_at(x,z)
+                b.fill(x,ground+1,z,x,ground+6,z,"minecraft:stripped_spruce_log[axis=y]")
+                b.set(x,ground+7,z,"minecraft:lantern[hanging=false]")
+
+    # Two monumental ice-crystal columns flank the upper landing.
+    for x in (cx-18,cx+18):
+        for z in (cz+17,cz+23):
+            ground=terrain_height_at(x,z)
+            b.fill(x-1,ground+1,z-1,x+1,ground+7,z+1,"minecraft:stone_bricks")
+            b.fill(x,ground+8,z,x,ground+10,z,"minecraft:amethyst_block")
+            b.set(x,ground+11,z,"minecraft:sea_lantern")
+            b.fill(x-2,ground+1,z-2,x+2,ground+1,z+2,"minecraft:polished_andesite")
+
+
+def street_cart(b,cx,cz,accent="minecraft:red_wool"):
+    """Small timber market cart with crates, awning, barrels and lanterns."""
+    b.fill(cx-4,2,cz-2,cx+4,2,cz+2,"minecraft:stone_bricks")
+    b.fill(cx-3,3,cz-1,cx+3,4,cz+1,"minecraft:spruce_planks")
+    # Wheels and axle.
+    for x in (cx-3,cx+3):
+        b.fill(x,3,cz-2,x,4,cz-2,"minecraft:dark_oak_fence")
+        b.fill(x,3,cz+2,x,4,cz+2,"minecraft:dark_oak_fence")
+        b.set(x,5,cz,"minecraft:lantern[hanging=false]")
+    # Goods, counter and striped canopy.
+    b.set(cx-2,5,cz,"minecraft:barrel[facing=up,open=false]")
+    b.set(cx,5,cz,"minecraft:barrel[facing=up,open=false]")
+    b.set(cx+2,5,cz,"minecraft:barrel[facing=up,open=false]")
+    b.fill(cx-4,6,cz-2,cx+4,6,cz+2,accent)
+    b.fill(cx-3,7,cz-1,cx+3,7,cz+1,"minecraft:snow")
+    b.set(cx,8,cz,"minecraft:lantern[hanging=false]")
+
+
+def lively_streets(b):
+    """Small details that make the town feel inhabited without adding text signs."""
+    # Two loaded timber carts, away from the widest walking lines.
+    for x,z,accent in [(53,82,"minecraft:red_wool"),(127,98,"minecraft:green_wool")]:
+        h=terrain_height_at(x,z)
+        street_cart(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,h-2),x,z,accent)
+
+    # Firewood, barrels and warm window-side details beside the six homes.
+    woodpiles=[(29,48),(151,48),(29,139),(151,139),(61,168),(123,168)]
+    for i,(x,z) in enumerate(woodpiles):
+        h=terrain_height_at(x,z)
+        p=PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,h-2)
+        p.fill(x-2,3,z-1,x+1,3,z+1,"minecraft:spruce_log[axis=x]")
+        p.fill(x-2,4,z-1,x+1,4,z-1,"minecraft:spruce_log[axis=x]")
+        p.set(x+2,3,z,"minecraft:barrel[facing=up,open=false]")
+        p.set(x+2,4,z,"minecraft:lantern[hanging=false]")
+        if i%2==0:
+            p.set(x-3,3,z+2,"minecraft:flower_pot")
+            p.set(x-3,4,z+2,"minecraft:flowering_azalea_leaves[persistent=true,distance=1]")
+
+    # Raised timber arches over the two side streets, with warm hanging lanterns.
+    for x in (34,168):
+        for z in (78,102):
+            h=terrain_height_at(x,z)
+            p=PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,h-2)
+            for dx in (-5,5):
+                p.fill(x+dx,3,z-1,x+dx,12,z+1,"minecraft:stripped_spruce_log[axis=y]")
+                p.set(x+dx,13,z,"minecraft:lantern[hanging=false]")
+            p.fill(x-5,11,z-1,x+5,11,z+1,"minecraft:dark_oak_log[axis=x]")
+            p.fill(x-4,12,z-1,x+4,12,z+1,"minecraft:spruce_planks")
+            p.fill(x-3,13,z-1,x+3,13,z+1,"minecraft:snow_block")
+            p.set(x,12,z,"minecraft:glowstone")
+
+
 def build():
     b=Builder()
     build_terrain(b)
@@ -1024,6 +1221,7 @@ def build():
     case_slots=[(70,24),(80,24),(90,24),(100,24),(110,24)]
     hall_level=terrace_level(90,24)
     crystal_hall(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,hall_level-2),90,24,case_slots)
+    case_palace_approach(local,90,24)
 
     # Six NPC shops each stand on a different raised side terrace.
     npc_slots=[(22,70),(22,90),(22,110),(159,70),(159,90),(159,110)]
@@ -1060,6 +1258,9 @@ def build():
     # Frozen pond and timber bridge sit in the lower southern valley.
     frozen_pond(local,90,137)
     wooden_bridge(local,90,137,19)
+    # Eastern glacier landmark: frozen waterfall, lake and walk-in crystal cave.
+    glacier_waterfall(local,165,132)
+    terrain_path(local,145,126,151,131,5,"minecraft:packed_ice")
 
     # Main arrival gate stands on its own raised landing; the spawn point is directly beyond it.
     gate_level=terrace_level(90,170)
@@ -1078,7 +1279,7 @@ def build():
     # Dense spruce groves grow on the true terrain surface and the forest apron.
     tree_positions=[
         (34,16,14),(48,18,12),(133,17,14),(148,16,12),
-        (16,42,13),(165,42,14),(16,136,14),(165,136,12),
+        (16,42,13),(165,42,14),(16,136,14),
         (34,164,13),(48,163,11),(133,164,12),(148,163,13),
         (34,84,12),(34,99,13),(147,84,12),(147,99,13),
         (61,43,9),(119,43,10),(61,137,9),(119,137,10),
@@ -1098,6 +1299,9 @@ def build():
         h=terrain_height_at(x,z)
         snow_drift(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,h-2),x,z,rx,rz,3)
 
+    # Lived-in market details and timber arches along the side streets.
+    lively_streets(local)
+
     # Lighting on low plaza level and on the stepped entrances to the raised quarters.
     for angle in range(0,360,15):
         a=math.radians(angle)
@@ -1116,7 +1320,7 @@ def build():
         "world_folder":"Snowpine_Winter_Spawn",
         "dimensions":{"width":W,"height":H,"length":L},
         "world_spawn":{"x":90+WORLD_OFFSET,"y":BASE_Y+7,"z":162+WORLD_OFFSET},
-        "world_border":{"center_x":90+WORLD_OFFSET,"center_z":90+WORLD_OFFSET,"diameter":220},
+        "world_border":{"center_x":W//2+WORLD_OFFSET,"center_z":L//2+WORLD_OFFSET,"diameter":224},
         "case_positions":[{"x":x+WORLD_OFFSET,"y":BASE_Y+20,"z":z+WORLD_OFFSET} for x,z in case_slots],
         "npc_positions":[
             {"x":(x+3 if x<90 else x-3)+WORLD_OFFSET,
@@ -1130,8 +1334,9 @@ def build():
             "six distinct homes on different elevation platforms",
             "separate raised glass-and-timber case hall with five display bays",
             "six individually decorated NPC shops on raised side streets",
-            "stair roads, retaining walls and terraced approaches",
-            "clock tower, frozen pond, timber bridge and grand arrival gate",
+            "market carts, timber street arches, firewood stacks, barrels and garden details",
+            "stair roads, retaining walls, monumental case-hall staircase and terraced approaches",
+            "clock tower, frozen pond, eastern glacier waterfall and ice cave, timber bridge and grand arrival gate",
             "chunk-aligned 224x224 world footprint with snowy forest apron",
             "vanilla Overworld, Nether and End world generation outside the built-up hub"
         ],
