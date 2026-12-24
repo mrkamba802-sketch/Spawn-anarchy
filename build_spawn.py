@@ -13,7 +13,7 @@ from world_export import export_world
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "dist"
 OUT.mkdir(exist_ok=True)
-W = L = 181
+W = L = 192
 H = 64
 CX = CZ = 90
 BASE_Y = 64
@@ -24,9 +24,9 @@ class Builder:
         self.W, self.H, self.L = W, H, L
         self.palette = {"minecraft:air": 0}
         self.blocks = array("I", [0]) * (W * H * L)
-        self.spawn = (CX, BASE_Y + 4, 162)
+        self.spawn = (CX, BASE_Y + 5, 162)
         self.border_center = (CX, CZ)
-        self.border_size = 174.0
+        self.border_size = 360.0
 
     def index(self, x, y, z):
         return y * self.L * self.W + z * self.W + x
@@ -78,7 +78,158 @@ class Builder:
 
 
 
+class OffsetBuilder:
+    """Apply a vertical offset to a local building while writing into the same world."""
+    def __init__(self, base, offset):
+        self.base=base
+        self.offset=offset
+    def set(self,x,y,z,block):
+        self.base.set(x,y+self.offset,z,block)
+    def fill(self,x1,y1,z1,x2,y2,z2,block):
+        self.base.fill(x1,y1+self.offset,z1,x2,y2+self.offset,z2,block)
+    def disk(self,cx,cz,y,radius,block,inner=0):
+        self.base.disk(cx,cz,y+self.offset,radius,block,inner)
+    def path(self,x1,z1,x2,z2,width=11,block="minecraft:calcite"):
+        self.base.path(x1,z1,x2,z2,width,block)
+
+
+TERRACES = [
+    (90,24,27,15,7,10),
+    (24,90,9,38,5,8),
+    (168,90,9,38,7,10),
+    (42,46,11,11,8,12),
+    (138,46,11,11,9,14),
+    (42,137,11,11,7,10),
+    (138,137,11,11,10,16),
+    (68,157,10,9,6,8),
+    (112,157,13,9,8,12),
+    (90,170,15,8,4,7),
+]
+MOUNTAINS = [
+    (18,18,21,22,23,1),
+    (174,18,20,22,25,2),
+    (18,174,21,21,22,3),
+    (174,174,20,21,24,4),
+]
+
+
+def terrain_height_at(x,z):
+    height=2
+    for cx,cz,hw,hd,level,runout in TERRACES:
+        outside=max(abs(x-cx)-hw,abs(z-cz)-hd)
+        if outside<=0:
+            level_here=level
+        elif outside<runout:
+            level_here=level-max(1,math.ceil(outside*(level-2)/runout))
+        else:
+            level_here=2
+        height=max(height,level_here)
+    for cx,cz,rx,rz,peak,seed in MOUNTAINS:
+        nx=(x-cx)/rx
+        nz=(z-cz)/rz
+        radius=math.sqrt(nx*nx+nz*nz)
+        if radius<1:
+            ripple=.07*math.sin(x*.37+seed)+.06*math.cos(z*.31-seed)+.035*math.sin((x+z)*.22)
+            profile=max(0.0,1-radius+ripple)
+            height=max(height,2+int(peak*(profile**.78)))
+    for cx,cz,rx,rz,peak in [(90,8,34,13,8),(8,94,12,42,7),(183,94,12,42,8),(90,183,34,12,7)]:
+        radius=math.sqrt(((x-cx)/rx)**2+((z-cz)/rz)**2)
+        if radius<1:
+            height=max(height,2+int(peak*((1-radius)**1.35)))
+    return min(height,48)
+
+
+def build_terrain(b):
+    """Create real solid terrain: a low town square, high terraces and snowy ridges."""
+    for z in range(L):
+        for x in range(W):
+            top=terrain_height_at(x,z)
+            b.set(x,0,z,"minecraft:bedrock")
+            b.set(x,1,z,"minecraft:stone")
+            for y in range(2,top+1):
+                if y==top:
+                    block="minecraft:snow_block"
+                elif y>=top-2:
+                    block="minecraft:dirt"
+                elif y>=top-5:
+                    block="minecraft:andesite"
+                else:
+                    block="minecraft:stone"
+                b.set(x,y,z,block)
+            if top>=8 and (x*7+z*13)%17==0:
+                b.set(x,top+1,z,"minecraft:snow")
+
+
+def retaining_walls(b):
+    """Stone-faced terrace lips with buttresses, making elevation changes legible."""
+    for cx,cz,hw,hd,level,runout in TERRACES:
+        for x in range(cx-hw,cx+hw+1):
+            for z in (cz-hd,cz+hd):
+                outside=terrain_height_at(x,z+(-1 if z<cz else 1))
+                if outside<level-1:
+                    b.fill(x,outside+1,z,x,level,z,"minecraft:stone_bricks")
+                    if (x-cx)%4==0:
+                        b.fill(x,outside+1,z-1,x,level-1,z+1,"minecraft:stone_bricks")
+                    b.set(x,level+1,z,"minecraft:stone_brick_slab[type=top,waterlogged=false]")
+        for z in range(cz-hd,cz+hd+1):
+            for x in (cx-hw,cx+hw):
+                outside=terrain_height_at(x+(-1 if x<cx else 1),z)
+                if outside<level-1:
+                    b.fill(x,outside+1,z,x,level,z,"minecraft:stone_bricks")
+                    if (z-cz)%4==0:
+                        b.fill(x-1,outside+1,z,x+1,level-1,z,"minecraft:stone_bricks")
+                    b.set(x,level+1,z,"minecraft:stone_brick_slab[type=top,waterlogged=false]")
+
+
+def terrain_path(b,x1,z1,x2,z2,width=7,material="minecraft:stone_bricks"):
+    """Follow the actual heightmap, laying a paved, stepped road between town levels."""
+    dx,dz=x2-x1,z2-z1
+    steps=max(abs(dx),abs(dz),1)
+    previous_height=None
+    for i in range(steps+1):
+        x=round(x1+dx*i/steps)
+        z=round(z1+dz*i/steps)
+        h=terrain_height_at(x,z)
+        for oz in range(-width//2-1,width//2+2):
+            for ox in range(-width//2-1,width//2+2):
+                if ox*ox+oz*oz <= (width/2+0.7)**2:
+                    tx,tz=x+ox,z+oz
+                    th=terrain_height_at(tx,tz)
+                    b.set(tx,th,tz,material)
+        b.set(x,h,z,"minecraft:packed_ice")
+        if previous_height is not None and h!=previous_height:
+            if h>previous_height:
+                facing="south" if dz>0 else "north" if dz<0 else "east" if dx>0 else "west"
+            else:
+                facing="north" if dz>0 else "south" if dz<0 else "west" if dx>0 else "east"
+            b.set(x,h,z,f"minecraft:stone_brick_stairs[facing={facing},half=bottom,shape=straight,waterlogged=false]")
+        previous_height=h
+
+
+def connect_town_roads(b):
+    """Link the lower plaza to every raised district and its building entrance."""
+    terrain_path(b,90,54,90,39,9,"minecraft:polished_andesite")
+    terrain_path(b,90,90,42,90,9,"minecraft:calcite")
+    for z in (70,90,110):
+        terrain_path(b,42,90,29,z,7,"minecraft:stone_bricks")
+    terrain_path(b,90,90,138,90,9,"minecraft:calcite")
+    for z in (70,90,110):
+        terrain_path(b,138,90,163,z,7,"minecraft:stone_bricks")
+    for p in [(42,55),(138,55),(42,128),(138,128),(68,149),(112,149)]:
+        terrain_path(b,90,90,p[0],p[1],7,"minecraft:calcite")
+    terrain_path(b,90,90,90,162,9,"minecraft:polished_andesite")
+    terrain_path(b,90,162,90,170,9,"minecraft:stone_bricks")
+    terrain_path(b,42,65,138,65,5,"minecraft:stone_bricks")
+    terrain_path(b,42,129,138,129,5,"minecraft:stone_bricks")
+
+
+def terrace_level(cx,cz):
+    return terrain_height_at(cx,cz)
+
+
 def ground_and_roads(b):
+    build_terrain(b)
+
     # Snowy alpine valley, a calm town centre and uneven outer terrain.
     for z in range(L):
         for x in range(W):
