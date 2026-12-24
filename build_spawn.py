@@ -613,6 +613,70 @@ def preview(b, path):
     image.save(path)
 
 
+def clock_tower(b, cx=116, cz=49):
+    """Tall alpine clock tower with open belfry and snow-loaded spire."""
+    b.fill(cx-5,2,cz-5,cx+5,2,cz+5,"minecraft:stone_bricks")
+    b.fill(cx-4,3,cz-4,cx+4,18,cz+4,"minecraft:spruce_planks")
+    for x in (cx-4,cx+4):
+        for z in (cz-4,cz+4):
+            b.fill(x,3,z,x,20,z,"minecraft:stripped_spruce_log[axis=y]")
+    # Stone belt courses and four clock faces.
+    for y in (6,12,18):
+        b.fill(cx-5,y,cz-5,cx+5,y,cz-5,"minecraft:stone_bricks")
+        b.fill(cx-5,y,cz+5,cx+5,y,cz+5,"minecraft:stone_bricks")
+    for y in (8,9,10):
+        b.set(cx, y, cz-5, "minecraft:light_blue_stained_glass")
+        b.set(cx, y, cz+5, "minecraft:light_blue_stained_glass")
+    for z in (cz-5,cz+5):
+        b.fill(cx-2,14,z,cx+2,17,z,"minecraft:quartz_block")
+        b.set(cx,15,z,"minecraft:gold_block")
+        b.set(cx,16,z,"minecraft:gold_block")
+    # Open belfry, beams and hanging bell.
+    b.fill(cx-4,19,cz-4,cx+4,19,cz+4,"minecraft:dark_oak_planks")
+    for x in (cx-3,cx+3):
+        for z in (cz-3,cz+3):
+            b.fill(x,20,z,x,24,z,"minecraft:spruce_fence")
+    b.fill(cx-4,24,cz-4,cx+4,24,cz+4,"minecraft:dark_oak_log[axis=x]")
+    b.set(cx,22,cz,"minecraft:bell[attachment=ceiling,facing=north,powered=false]")
+    # Four-sided tapered roof and a lantern spire.
+    for rise in range(6):
+        r=4-rise
+        y=25+rise
+        b.fill(cx-r,y,cz-r,cx+r,y,cz+r,"minecraft:spruce_planks")
+        if rise in (0,2,4):
+            b.fill(cx-r,y+1,cz-r,cx+r,y+1,cz-r,"minecraft:snow")
+            b.fill(cx-r,y+1,cz+r,cx+r,y+1,cz+r,"minecraft:snow")
+    b.fill(cx-1,31,cz-1,cx+1,34,cz+1,"minecraft:dark_oak_fence")
+    b.set(cx,35,cz,"minecraft:lantern[hanging=false]")
+    for dx,dz in [(-6,0),(6,0),(0,-6),(0,6)]:
+        b.fill(cx+dx,4,cz+dz,cx+dx,7,cz+dz,"minecraft:spruce_fence")
+        b.set(cx+dx,8,cz+dz,"minecraft:lantern[hanging=false]")
+
+
+def sleigh_display(b, cx=74, cz=132):
+    """Decorative red winter sleigh with gift cargo and lantern runners."""
+    b.fill(cx-8,2,cz-4,cx+8,2,cz+4,"minecraft:stone_bricks")
+    b.fill(cx-7,3,cz-3,cx+7,3,cz+3,"minecraft:snow_block")
+    # Curved sleigh runners and raised red body.
+    for x in (cx-5,cx+5):
+        b.fill(x,3,cz-4,x,4,cz+4,"minecraft:dark_oak_fence")
+        b.set(x,5,cz-4,"minecraft:gold_block")
+        b.set(x,5,cz+4,"minecraft:gold_block")
+    b.fill(cx-4,4,cz-2,cx+4,5,cz+2,"minecraft:red_wool")
+    b.fill(cx-3,6,cz-2,cx+3,6,cz+2,"minecraft:dark_oak_planks")
+    b.fill(cx-2,7,cz-1,cx+2,7,cz+1,"minecraft:red_wool")
+    # Gift boxes in contrasting colours.
+    for dx,dz,color in [(-2,-1,"minecraft:green_wool"),(1,-1,"minecraft:yellow_wool"),
+                        (-1,1,"minecraft:blue_wool"),(2,1,"minecraft:white_wool")]:
+        b.fill(cx+dx-1,7,cz+dz-1,cx+dx+1,8,cz+dz+1,color)
+        b.set(cx+dx,9,cz+dz,"minecraft:gold_block")
+    # Front shaft, reins and warm lights.
+    b.fill(cx-1,4,cz-7,cx+1,4,cz-4,"minecraft:dark_oak_fence")
+    for x in (cx-7,cx+7):
+        b.fill(x,4,cz-2,x,7,cz-2,"minecraft:spruce_fence")
+        b.set(x,8,cz-2,"minecraft:lantern[hanging=false]")
+
+
 def build():
     b = Builder()
     ground_and_roads(b)
@@ -648,6 +712,8 @@ def build():
     ice_sculpture(b, 68, 91, "snow_golem")
     ice_sculpture(b, 112, 91, "ice_crystal")
     music_stage(b, 70, 48)
+    clock_tower(b, 116, 49)
+    sleigh_display(b, 74, 132)
     gift_piles(b)
 
     # Dense evergreen landscaping, raised planters and small benches.
@@ -709,7 +775,7 @@ def build():
         "world_border":{"center_x":90,"center_z":90,"diameter":174},
         "case_positions":[{"x":x,"y":69,"z":z} for x,z in case_slots],
         "npc_positions":[{"x":x+3 if x<90 else x-3,"y":69,"z":z,"facing":"east" if x<90 else "west"} for x,z in west_slots+east_slots],
-        "features":["large open plaza","giant decorated Christmas tree","five detailed alpine chalets and lodge","five case display points","six individual NPC booths","six individual covered NPC chalets","frozen pond and bridge","spruce groves","wide icy promenades","warm lantern lighting and dense street decor","four striped market kiosks","benches, formal planters, ice sculptures, gift piles, stage and overhead garlands"],
+        "features":["large open plaza","giant decorated Christmas tree","five detailed alpine chalets and lodge","five case display points","six individual NPC booths","six individual covered NPC chalets","frozen pond and bridge","spruce groves","wide icy promenades","warm lantern lighting and dense street decor","four striped market kiosks","benches, formal planters, ice sculptures, gift piles, stage, clock tower, sleigh and overhead garlands"],
         "notes":["Vanilla blocks only","No sign spam","No exit to the ordinary survival world","NPC and case mechanics are connected separately through server plugins"],
         "palette_entries":len(b.palette),
         "non_air_blocks":sum(value != 0 for value in b.blocks),
