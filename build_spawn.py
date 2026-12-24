@@ -25,9 +25,9 @@ class Builder:
         self.W, self.H, self.L = W, H, L
         self.palette = {"minecraft:air": 0}
         self.blocks = array("I", [0]) * (W * H * L)
-        self.spawn = (CX + WORLD_OFFSET, BASE_Y + 5, 162 + WORLD_OFFSET)
+        self.spawn = (CX + WORLD_OFFSET, BASE_Y + 7, 162 + WORLD_OFFSET)
         self.border_center = (CX + WORLD_OFFSET, CZ + WORLD_OFFSET)
-        self.border_size = 360.0
+        self.border_size = 220.0
 
     def index(self, x, y, z):
         return y * self.L * self.W + z * self.W + x
@@ -99,23 +99,23 @@ class PlacedBuilder:
 
 
 TERRACES = [
-    (90,24,27,15,7,10),
-    (114,52,8,8,6,8),
-    (24,90,9,38,5,8),
-    (168,90,9,38,7,10),
-    (42,46,11,11,8,12),
-    (138,46,11,11,9,14),
-    (42,137,11,11,7,10),
-    (138,137,11,11,10,16),
-    (68,157,10,9,6,8),
-    (112,157,13,9,8,12),
-    (90,170,15,8,4,7),
+    (90,24,27,15,12,18),
+    (114,52,8,8,12,18),
+    (24,90,9,38,8,14),
+    (168,90,9,38,11,18),
+    (42,46,11,11,12,20),
+    (138,46,11,11,13,22),
+    (42,137,11,11,10,16),
+    (138,137,11,11,15,25),
+    (68,157,10,9,9,14),
+    (112,157,13,9,12,20),
+    (90,170,15,8,6,12),
 ]
 MOUNTAINS = [
-    (18,18,21,22,23,1),
-    (174,18,20,22,25,2),
-    (18,174,21,21,22,3),
-    (174,174,20,21,24,4),
+    (18,18,26,28,34,1),
+    (174,18,27,29,36,2),
+    (18,174,26,27,33,3),
+    (174,174,27,28,35,4),
 ]
 
 
@@ -138,6 +138,26 @@ def terrain_height_at(x,z):
             ripple=.07*math.sin(x*.37+seed)+.06*math.cos(z*.31-seed)+.035*math.sin((x+z)*.22)
             profile=max(0.0,1-radius+ripple)
             height=max(height,2+int(peak*(profile**.78)))
+
+    # Continuous high alpine walls around the valley; peaks vary along each ridge.
+    ridge_lines=[
+        ("north",-16,38,34,0.2),
+        ("south",196,38,33,2.1),
+        ("west",-16,38,32,1.3),
+        ("east",196,38,35,2.8)
+    ]
+    for side,centre,width,peak,phase in ridge_lines:
+        if side in ("north","south"):
+            distance=abs(z-centre)
+            along=x
+        else:
+            distance=abs(x-centre)
+            along=z
+        if distance<width:
+            ridge_peak=peak+6*math.sin(along*.052+phase)+3*math.cos(along*.11-phase)
+            strength=max(0.0,1-distance/width)**.78
+            height=max(height,2+int(ridge_peak*strength))
+
     for cx,cz,rx,rz,peak in [(90,8,34,13,8),(8,94,12,42,7),(183,94,12,42,8),(90,183,34,12,7)]:
         radius=math.sqrt(((x-cx)/rx)**2+((z-cz)/rz)**2)
         if radius<1:
@@ -1091,9 +1111,9 @@ def build():
         "minecraft_java":"1.21.4+",
         "world_folder":"Snowpine_Winter_Spawn",
         "dimensions":{"width":W,"height":H,"length":L},
-        "world_spawn":{"x":90+WORLD_OFFSET,"y":BASE_Y+5,"z":162+WORLD_OFFSET},
-        "world_border":{"center_x":90+WORLD_OFFSET,"center_z":90+WORLD_OFFSET,"diameter":360},
-        "case_positions":[{"x":x+WORLD_OFFSET,"y":BASE_Y+14,"z":z+WORLD_OFFSET} for x,z in case_slots],
+        "world_spawn":{"x":90+WORLD_OFFSET,"y":BASE_Y+7,"z":162+WORLD_OFFSET},
+        "world_border":{"center_x":90+WORLD_OFFSET,"center_z":90+WORLD_OFFSET,"diameter":220},
+        "case_positions":[{"x":x+WORLD_OFFSET,"y":BASE_Y+20,"z":z+WORLD_OFFSET} for x,z in case_slots],
         "npc_positions":[
             {"x":(x+3 if x<90 else x-3)+WORLD_OFFSET,
              "y":BASE_Y+terrace_level(x,z)+5,
