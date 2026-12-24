@@ -247,14 +247,18 @@ def _region_file(builder) -> bytes:
 
 
 def _dimension_overworld() -> Tag:
-    flat_settings = [
-        T(8, "biome", "minecraft:snowy_plains"),
-        T(1, "features", 0),
-        T(1, "lakes", 0),
-        T(9, "layers", (10, [[T(3, "height", 1), T(8, "block", "minecraft:bedrock")]])),
-        T(9, "structure_overrides", (8, [])),
+    # Use vanilla noise terrain. The previous custom flat preset had a single
+    # bedrock layer, which made newly generated chunks look like a bedrock void
+    # when this hub save was accidentally used as the server's main world.
+    biome_source = [
+        T(8, "type", "minecraft:multi_noise"),
+        T(8, "preset", "minecraft:overworld"),
     ]
-    generator = [T(8, "type", "minecraft:flat"), T(10, "settings", flat_settings)]
+    generator = [
+        T(8, "type", "minecraft:noise"),
+        T(8, "settings", "minecraft:overworld"),
+        T(10, "biome_source", biome_source),
+    ]
     return T(10, "minecraft:overworld", [
         T(8, "type", "minecraft:overworld"),
         T(10, "generator", generator),
