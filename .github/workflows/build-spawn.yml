@@ -6,7 +6,6 @@ on:
     paths:
       - ".github/workflows/build-spawn.yml"
       - "build_spawn.py"
-      - "patch_export.py"
       - "world_export.py"
   workflow_dispatch:
 
@@ -27,9 +26,6 @@ jobs:
 
       - name: Install preview dependency
         run: python -m pip install Pillow
-
-      - name: Patch world exporter for expanded map
-        run: python patch_export.py
 
       - name: Build full Minecraft Java world
         run: python build_spawn.py
