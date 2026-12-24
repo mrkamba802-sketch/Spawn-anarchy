@@ -1,13 +1,13 @@
-name: Build winter spawn
+name: Build winter world
 
 on:
   push:
     branches: [main]
     paths:
       - ".github/workflows/build-spawn.yml"
+      - "build_world.py"
+      - "world_export.py"
       - "winter_spawn_1.21.4.schem"
-      - "spawn_points.json"
-      - "INSTALL_RU.txt"
   workflow_dispatch:
 
 permissions:
@@ -20,15 +20,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare downloadable package
-        run: |
-          mkdir -p dist
-          cp winter_spawn_1.21.4.schem spawn_points.json INSTALL_RU.txt dist/
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-      - name: Upload spawn artifact
+      - name: Build full Minecraft Java world
+        run: python build_world.py
+
+      - name: Upload ready-to-import world folder
         uses: actions/upload-artifact@v4
         with:
-          name: snowpine-winter-spawn-1.21.4
-          path: dist/
+          name: snowpine-world-java-1.21.4
+          path: dist/Snowpine_Winter_Spawn/
           if-no-files-found: error
           retention-days: 30
