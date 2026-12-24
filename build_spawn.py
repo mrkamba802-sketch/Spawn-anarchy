@@ -77,61 +77,49 @@ class Builder:
 
 
 def ground_and_roads(b):
-    # Snowy alpine settlement with a paved civic square and branching streets.
+    # Snowy alpine town, not a featureless flat slab.
     for z in range(L):
         for x in range(W):
-            edge = min(x,z,W-1-x,L-1-z)
+            edge=min(x,z,W-1-x,L-1-z)
             b.set(x,0,z,"minecraft:bedrock")
             b.set(x,1,z,"minecraft:stone_bricks")
             b.set(x,2,z,"minecraft:snow_block")
-            if edge <= 2:
+            if edge<3:
                 b.set(x,3,z,"minecraft:snow")
-            elif edge <= 7 and (x*7+z*13)%5 == 0:
+            elif edge<8 and (x*7+z*13)%5==0:
                 b.set(x,3,z,"minecraft:snow")
 
-    # Large patterned plaza: four paved bands and a detailed central compass.
+    # Large central square with inlaid paving rings and a four-point compass.
     for z in range(CZ-40,CZ+41):
         for x in range(CX-40,CX+41):
-            dx,dz=abs(x-CX),abs(z-CZ)
-            d=max(dx,dz)
-            if d <= 39:
-                if d in (37,38,39):
-                    block="minecraft:stone_bricks"
-                elif d in (28,29):
-                    block="minecraft:packed_ice"
-                elif d in (26,27):
-                    block="minecraft:polished_andesite"
-                elif (x//4+z//4)%2 == 0:
-                    block="minecraft:calcite"
-                elif (x+z)%11 == 0:
-                    block="minecraft:smooth_quartz"
-                else:
-                    block="minecraft:polished_andesite"
+            d=max(abs(x-CX),abs(z-CZ))
+            if d<=39:
+                if d>=37: block="minecraft:stone_bricks"
+                elif d in (28,29): block="minecraft:packed_ice"
+                elif d in (26,27): block="minecraft:polished_andesite"
+                elif (x//4+z//4)%2==0: block="minecraft:calcite"
+                elif (x+z)%11==0: block="minecraft:smooth_quartz"
+                else: block="minecraft:polished_andesite"
                 b.set(x,2,z,block)
-
-    # A four-point compass motif is inlaid into the square around the tree.
     for arm in range(4):
         for step in range(8,25):
-            if arm == 0: x,z=CX,CZ-step
-            elif arm == 1: x,z=CX+step,CZ
-            elif arm == 2: x,z=CX,CZ+step
+            if arm==0: x,z=CX,CZ-step
+            elif arm==1: x,z=CX+step,CZ
+            elif arm==2: x,z=CX,CZ+step
             else: x,z=CX-step,CZ
             b.set(x,2,z,"minecraft:quartz_block")
-            if step%3 == 0:
-                b.set(x,3,z,"minecraft:sea_lantern")
+            if step%3==0: b.set(x,3,z,"minecraft:sea_lantern")
 
-    # Main north/south/east/west avenues stop at useful destinations.
+    # Four main avenues stop at the case hall, entry gate and residential streets.
     for end in [(CX,41),(CX,151),(42,CZ),(138,CZ)]:
         b.path(CX,CZ,end[0],end[1],11,"minecraft:calcite")
         b.path(CX,CZ,end[0],end[1],1,"minecraft:packed_ice")
 
-    # Two village-side streets reach the NPC row without cutting through booths.
+    # Side alleys give every NPC booth and house a proper approach.
     b.path(34,58,34,122,7,"minecraft:stone_bricks")
     b.path(147,58,147,122,7,"minecraft:stone_bricks")
     for x,z in [(34,72),(34,90),(34,108),(147,72),(147,90),(147,108)]:
         b.path(x,z,x+(7 if x<90 else -7),z,5,"minecraft:calcite")
-
-    # Short residential lanes terminate directly at the chalet porches.
     for a,c in [((43,58),(43,62)),((137,58),(137,62)),
                 ((43,129),(43,133)),((137,129),(137,133)),
                 ((72,155),(72,159)),((108,155),(108,159))]:
@@ -142,7 +130,7 @@ def ground_and_roads(b):
     b.path(90,129,137,129,7,"minecraft:stone_bricks")
     b.path(72,159,108,159,7,"minecraft:stone_bricks")
 
-    # A raised stone rim with lights frames the town without enclosing it.
+    # Low stone edging and lights along the village perimeter.
     for x in range(8,W-8,9):
         for z in (7,L-8):
             b.fill(x-1,3,z-1,x+1,4,z+1,"minecraft:stone_bricks")
@@ -151,6 +139,7 @@ def ground_and_roads(b):
         for x in (7,W-8):
             b.fill(x-1,3,z-1,x+1,4,z+1,"minecraft:stone_bricks")
             b.set(x,5,z,"minecraft:lantern[hanging=false]")
+
 
 def cabin(b, cx, cz, hw=8, hd=7, dark=False, style="cabin"):
     """A proper timber-and-stone alpine chalet with a steep pitched roof."""
@@ -666,25 +655,20 @@ def lamp(b, x, z, tall=False):
     b.fill(x-1, 2, z-1, x+1, 2, z+1, "minecraft:stone_bricks")
 
 
-def frozen_pond(b,cx=82,cz=126):
-    # A natural oval pond with layered ice, stone edges and little snow banks.
-    for z in range(cz-13,cz+14):
-        for x in range(cx-18,cx+19):
-            q=((x-cx)/18)**2+((z-cz)/13)**2
-            if q<=1:
-                if q>.90: block="minecraft:stone_bricks"
-                elif q>.78: block="minecraft:packed_ice"
-                elif (x*7+z*11)%7==0: block="minecraft:ice"
-                else: block="minecraft:blue_ice"
-                b.set(x,2,z,block)
-    # Snowy stepping stones and frozen reeds along the shoreline.
-    for angle in range(0,360,30):
-        a=math.radians(angle)
-        x,z=round(cx+17*math.cos(a)),round(cz+12*math.sin(a))
-        b.set(x,3,z,"minecraft:snow_block")
-        b.set(x+1,3,z,"minecraft:dead_bush")
-    for dx,dz in [(-14,-8),(14,8),(-13,7),(12,-8)]:
-        spruce_tree(b,cx+dx,cz+dz,8,3)
+def frozen_pond(b, cx=45, cz=120):
+    for z in range(cz-13, cz+14):
+        for x in range(cx-18, cx+19):
+            q = ((x-cx)/18)**2 + ((z-cz)/13)**2
+            if q <= 1:
+                if q > .88: block = "minecraft:stone_bricks"
+                elif q > .76: block = "minecraft:packed_ice"
+                else: block = "minecraft:blue_ice" if (x+z)%5 else "minecraft:ice"
+                b.set(x, 2, z, block)
+    b.fill(cx-6, 3, cz-15, cx+6, 3, cz-13, "minecraft:spruce_planks")
+    for x in range(cx-6, cx+7, 3):
+        b.fill(x, 4, cz-15, x, 6, cz-15, "minecraft:oak_fence")
+    for x,z in [(cx-14,cz-8),(cx+14,cz+8),(cx-13,cz+7),(cx+12,cz-8)]:
+        spruce_tree(b,x,z,8,3)
 
 
 def preview(b, path):
@@ -706,12 +690,6 @@ def preview(b, path):
         "minecraft:blue_wool": (65,123,180), "minecraft:yellow_wool": (235,194,71),
         "minecraft:lantern[hanging=false]": (247,178,71), "minecraft:amethyst_block": (155,104,181),
         "minecraft:dark_oak_log[axis=x]": (70,45,33), "minecraft:flowering_azalea_leaves[persistent=true,distance=1]": (61,123,86),
-        "minecraft:spruce_stairs": (89,63,42), "minecraft:dark_oak_stairs": (62,43,31),
-        "minecraft:quartz_block": (242,239,228), "minecraft:stone": (95,103,109),
-        "minecraft:andesite": (117,127,132), "minecraft:powder_snow": (249,253,255),
-        "minecraft:dead_bush": (130,117,78), "minecraft:oak_log": (113,85,57),
-        "minecraft:cyan_wool": (38,150,155), "minecraft:purple_wool": (126,65,161),
-        "minecraft:blast_furnace": (77,78,82), "minecraft:smoker": (101,80,62),
     }
     reverse = {v:k for k,v in b.palette.items()}
     for z in range(L):
@@ -723,8 +701,7 @@ def preview(b, path):
                     top = value
                     break
             if top:
-                state = reverse[top]
-                color = colors.get(state.split("[",1)[0], colors.get(state, (170,185,196)))
+                color = colors.get(reverse[top], (170,185,196))
                 for yy in range(z*scale,(z+1)*scale):
                     for xx in range(x*scale,(x+1)*scale):
                         pixels[xx,yy] = color
@@ -836,12 +813,6 @@ def preview_iso(b, path):
         "minecraft:amethyst_block": (155,104,181),
         "minecraft:gold_block": (235,190,67),
         "minecraft:dark_oak_log[axis=x]": (66,43,32),
-        "minecraft:spruce_stairs": (89,63,42), "minecraft:dark_oak_stairs": (62,43,31),
-        "minecraft:quartz_block": (242,239,228), "minecraft:stone": (95,103,109),
-        "minecraft:andesite": (117,127,132), "minecraft:powder_snow": (249,253,255),
-        "minecraft:dead_bush": (130,117,78), "minecraft:oak_log": (113,85,57),
-        "minecraft:cyan_wool": (38,150,155), "minecraft:purple_wool": (126,65,161),
-        "minecraft:blast_furnace": (77,78,82), "minecraft:smoker": (101,80,62),
     }
     reverse = {idx: state for state, idx in b.palette.items()}
     heights = [[0 for _ in range(L)] for _ in range(W)]
@@ -876,7 +847,7 @@ def preview_iso(b, path):
         left = (sx-tile_w/2,sy+tile_h/2)
         bottom = (sx,sy+tile_h)
         right = (sx+tile_w/2,sy+tile_h/2)
-        color = colors.get(state.split("[",1)[0], colors.get(state,(165,178,187)))
+        color = colors.get(state,(165,178,187))
 
         # Exposed right/east face.
         nh = heights[x+1][z] if x+1 < W else 0
@@ -887,24 +858,34 @@ def preview_iso(b, path):
                          fill=shade(color,0.70))
         # Exposed left/south face.
         nh = heights[x][z+1] if z+1 < L else 0
-        didef alpine_house(b,cx,cz,hw=7,hd=7,style="inn",front="south"):
-    """Detailed alpine building with stone base, timber frame, gables and interior."""
-    styles = {
-        "inn": ("minecraft:spruce_planks","minecraft:dark_oak_planks","minecraft:dark_oak_stairs","minecraft:yellow_stained_glass","minecraft:red_wool"),
-        "bakery": ("minecraft:calcite","minecraft:spruce_planks","minecraft:spruce_stairs","minecraft:light_blue_stained_glass","minecraft:red_wool"),
-        "forge": ("minecraft:stone_bricks","minecraft:dark_oak_planks","minecraft:dark_oak_stairs","minecraft:orange_stained_glass","minecraft:orange_wool"),
-        "chapel": ("minecraft:calcite","minecraft:spruce_planks","minecraft:spruce_stairs","minecraft:light_blue_stained_glass","minecraft:blue_wool"),
-        "lodge": ("minecraft:dark_oak_planks","minecraft:spruce_planks","minecraft:dark_oak_stairs","minecraft:yellow_stained_glass","minecraft:green_wool"),
-        "fisher": ("minecraft:spruce_planks","minecraft:dark_oak_planks","minecraft:spruce_stairs","minecraft:light_blue_stained_glass","minecraft:blue_wool"),
-        "herbalist": ("minecraft:mossy_stone_bricks","minecraft:spruce_planks","minecraft:dark_oak_stairs","minecraft:lime_stained_glass","minecraft:purple_wool"),
-    }
-    wall,trim,roof,glass,accent=styles.get(style,styles["inn"])
-    x1,x2,z1,z2=cx-hw,cx+hw,cz-hd,cz+hd
+        diff = max(0,y-nh)
+        if diff:
+            drop = diff*vertical
+            draw.polygon([bottom,left,(left[0],left[1]+drop),(bottom[0],bottom[1]+drop)],
+                         fill=shade(color,0.82))
+        draw.polygon([top,right,bottom,left],fill=color)
 
-    # Raised stone foundation, decorative footing and timber floor.
+    draw.rectangle((0,0,width-1,height-1),outline=(55,75,91),width=4)
+    image.save(path)
+
+
+def alpine_house(b,cx,cz,hw=7,hd=7,style="inn",front="south"):
+    """Different alpine facades with steep roofs, dormers, chimneys and furnished interiors."""
+    styles={
+        "inn":("minecraft:spruce_planks","minecraft:dark_oak_stairs","minecraft:yellow_stained_glass","minecraft:red_wool"),
+        "bakery":("minecraft:calcite","minecraft:spruce_stairs","minecraft:light_blue_stained_glass","minecraft:red_wool"),
+        "forge":("minecraft:stone_bricks","minecraft:dark_oak_stairs","minecraft:orange_stained_glass","minecraft:orange_wool"),
+        "chapel":("minecraft:calcite","minecraft:spruce_stairs","minecraft:light_blue_stained_glass","minecraft:blue_wool"),
+        "lodge":("minecraft:dark_oak_planks","minecraft:dark_oak_stairs","minecraft:yellow_stained_glass","minecraft:green_wool"),
+        "fisher":("minecraft:spruce_planks","minecraft:spruce_stairs","minecraft:light_blue_stained_glass","minecraft:blue_wool")
+    }
+    wall,roof,glass,accent=styles.get(style,styles["inn"])
+    x1,x2,z1,z2=cx-hw,cx+hw,cz-hd,cz+hd
     b.fill(x1-1,2,z1-1,x2+1,3,z2+1,"minecraft:stone_bricks")
     b.fill(x1,3,z1,x2,3,z2,"minecraft:spruce_planks")
     b.fill(x1,4,z1,x2,9,z2,wall)
+
+    # Timber frame and horizontal beams.
     for x in (x1,x1+3,cx,x2-3,x2):
         for z in (z1,z2):
             b.fill(x,4,z,x,10,z,"minecraft:stripped_spruce_log[axis=y]")
@@ -915,7 +896,7 @@ def preview_iso(b, path):
         b.fill(x,4,z1,x,4,z2,"minecraft:stone_bricks")
         b.fill(x,9,z1,x,9,z2,"minecraft:dark_oak_planks")
 
-    # Tall mullioned windows with shutters on all visible facades.
+    # Tall divided windows with timber shutters.
     for z in (z1,z2):
         for wx in (cx-4,cx+4):
             b.fill(wx,6,z,wx,8,z,glass)
@@ -928,7 +909,7 @@ def preview_iso(b, path):
             b.set(x,7,wz-1,"minecraft:spruce_trapdoor")
             b.set(x,7,wz+1,"minecraft:spruce_trapdoor")
 
-    # Gable ends and a steep roof ridge running the long direction.
+    # Gable ends and a fully covered pitched roof with snow-loaded eaves.
     for rise in range(hw+1):
         left,right=cx-hw+rise,cx+hw-rise
         y=10+rise
@@ -947,110 +928,90 @@ def preview_iso(b, path):
                 b.set(rx_l,roof_y+1,z,"minecraft:snow")
                 b.set(rx_r,roof_y+1,z,"minecraft:snow")
     b.fill(cx-1,11+hw,cz-1,cx+1,11+hw,cz+1,"minecraft:dark_oak_log[axis=z]")
-    # Dormers, ridge snow and contrasting roof finials.
+    # Dormers.
     for dx in (-4,4):
-        b.fill(cx+dx-1,12,z2+1,cx+dx+1,14,z2+2,trim)
+        b.fill(cx+dx-1,12,z2+1,cx+dx+1,14,z2+2,"minecraft:spruce_planks")
         b.fill(cx+dx,13,z2+2,cx+dx,14,z2+2,glass)
         b.fill(cx+dx-2,15,z2,cx+dx+2,15,z2+3,roof)
         b.set(cx+dx,16,z2+1,"minecraft:snow_block")
 
-    # Select a front side and cut in the doorway.
-    if front=="south":
-        door_z=z2
-        porch_dir=1
-        door_state="facing=south"
-    elif front=="north":
+    if front=="north":
         door_z=z1
-        porch_dir=-1
+        direction=-1
         door_state="facing=north"
     else:
         door_z=z2
-        porch_dir=1
+        direction=1
         door_state="facing=south"
     b.fill(cx-1,4,door_z,cx+1,7,door_z,"minecraft:air")
     b.set(cx,4,door_z,f"minecraft:spruce_door[{door_state},half=lower,hinge=left,open=false,powered=false]")
     b.set(cx,5,door_z,f"minecraft:spruce_door[{door_state},half=upper,hinge=left,open=false,powered=false]")
-    pz=door_z+porch_dir
-    b.fill(cx-4,3,pz,cx+4,3,pz+porch_dir*3,"minecraft:spruce_planks")
+    porch_z=door_z+direction
+    b.fill(cx-4,3,porch_z,cx+4,3,porch_z+direction*3,"minecraft:spruce_planks")
+    b.fill(cx-4,8,porch_z,cx+4,8,porch_z+direction*2,"minecraft:spruce_planks")
+    b.fill(cx-5,9,porch_z,cx+5,9,porch_z+direction*2,accent)
     for px in (cx-4,cx+4):
-        b.fill(px,4,pz,px,8,pz+porch_dir,"minecraft:spruce_fence")
-        b.set(px,9,pz+porch_dir,"minecraft:lantern[hanging=false]")
-    b.fill(cx-4,8,pz,cx+4,8,pz+porch_dir*2,"minecraft:spruce_planks")
-    b.fill(cx-5,9,pz,cx+5,9,pz+porch_dir*2,accent)
-    b.fill(cx-5,10,pz,cx+5,10,pz,"minecraft:snow")
+        b.fill(px,4,porch_z,px,8,porch_z+direction,"minecraft:spruce_fence")
+        b.set(px,9,porch_z+direction,"minecraft:lantern[hanging=false]")
 
-    # Interior hearth, chimney, bookshelves and a warm sitting area.
-    chx=cx+hw-2
-    chz=cz-2
+    # Brick chimney, fireplace and interior furniture.
+    chx,chz=cx+hw-2,cz-2
     b.fill(chx,5,chz,chx+1,13,chz+1,"minecraft:bricks")
     b.fill(chx,14,chz,chx+1,15,chz+1,"minecraft:stone_bricks")
     b.set(chx,16,chz,"minecraft:campfire[lit=true,signal_fire=false,waterlogged=false,facing=north]")
-    b.fill(cx-hw+1,4,cz-1,cx-hw+2,7,cz+1,"minecraft:bookshelf" if style in ("inn","lodge","herbalist") else "minecraft:barrel[facing=up,open=false]")
-    b.fill(cx+1,4,cz-1,cx+2,4,cz+1,"minecraft:spruce_slab[type=top,waterlogged=false]")
-    b.set(cx+2,5,cz,"minecraft:lantern[hanging=false]")
-    if style=="forge":
-        b.set(cx-3,4,cz-3,"minecraft:blast_furnace[facing=south]")
-        b.set(cx-2,4,cz-3,"minecraft:anvil")
-        b.set(cx-3,5,cz-3,"minecraft:lantern[hanging=false]")
+    if style in ("inn","lodge"):
+        b.fill(cx-hw+1,4,cz-1,cx-hw+2,7,cz+1,"minecraft:bookshelf")
+        b.fill(cx+1,4,cz-1,cx+2,4,cz+1,"minecraft:spruce_slab[type=top,waterlogged=false]")
+        b.set(cx+2,5,cz,"minecraft:lantern[hanging=false]")
     elif style=="bakery":
         b.set(cx-3,4,cz-3,"minecraft:smoker[facing=south]")
         b.set(cx-2,4,cz-3,"minecraft:barrel[facing=up,open=false]")
-        b.set(cx-3,5,cz-3,"minecraft:lantern[hanging=false]")
+    elif style=="forge":
+        b.set(cx-3,4,cz-3,"minecraft:blast_furnace[facing=south]")
+        b.set(cx-2,4,cz-3,"minecraft:anvil")
     elif style=="chapel":
         b.set(cx,4,cz-3,"minecraft:bell[attachment=floor,facing=north,powered=false]")
         b.fill(cx-2,4,cz+2,cx+2,4,cz+2,"minecraft:carpet")
     elif style=="fisher":
         b.set(cx-3,4,cz-3,"minecraft:barrel[facing=up,open=false]")
         b.set(cx-2,4,cz-3,"minecraft:barrel[facing=up,open=false]")
-        b.set(cx-3,5,cz-3,"minecraft:lantern[hanging=false]")
-
-    # Style-specific exterior: balcony, flower boxes, stacked firewood and wreath.
-    if style in ("inn","lodge"):
-        b.fill(cx-hw+2,8,door_z+porch_dir*2,cx+hw-2,8,door_z+porch_dir*2,"minecraft:spruce_slab[type=top,waterlogged=false]")
-        b.fill(cx-hw+2,9,door_z+porch_dir*2,cx+hw-2,10,door_z+porch_dir*2,"minecraft:spruce_fence")
-    if style=="bakery":
-        for dx in (-5,-3,3,5):
-            b.set(cx+dx,5,door_z+porch_dir,"minecraft:flower_pot")
     if style=="chapel":
         b.fill(cx-2,11,cz,cx+2,11,cz,"minecraft:quartz_block")
         b.set(cx,12,cz,"minecraft:bell[attachment=ceiling,facing=north,powered=false]")
-    if style=="forge":
-        b.fill(x1-2,3,cz-2,x1-2,4,cz+2,"minecraft:oak_log[axis=x]")
-        b.set(x1-2,5,cz,"minecraft:lantern[hanging=false]")
-    if style=="fisher":
-        b.fill(cx-3,3,door_z+porch_dir*3,cx+3,3,door_z+porch_dir*3,"minecraft:blue_ice")
-        b.set(cx-3,4,door_z+porch_dir*3,"minecraft:barrel[facing=up,open=false]")
-        b.set(cx+3,4,door_z+porch_dir*3,"minecraft:barrel[facing=up,open=false]")
 
 
-def npc_booth(b,cx,cz,side="west",accent="minecraft:red_wool"):
-    """A small named-looking market hut with a clear NPC pedestal, not an empty canopy."""
+def npc_chalet(b,cx,cz,side="west",accent="minecraft:red_wool"):
+    """Individual little NPC pavilion with gabled roof, frosted window and raised display."""
     x1,x2,z1,z2=cx-6,cx+6,cz-5,cz+5
     b.fill(x1-1,2,z1-1,x2+1,2,z2+1,"minecraft:stone_bricks")
-    b.fill(x1,3,z1,x2,3,z2,"minecraft:spruce_planks")
-    back_x=x1 if side=="west" else x2
-    front_x=x2 if side=="west" else x1
-    b.fill(back_x,4,z1,back_x,8,z2,"minecraft:dark_oak_planks")
+    b.fill(x1,3,z1,x2,3,z2,"minecraft:calcite")
+    back=x1 if side=="west" else x2
+    front=x2 if side=="west" else x1
+    b.fill(back,4,z1,back,8,z2,"minecraft:dark_oak_planks")
     for x in (x1,x2):
         for z in (z1,z2):
             b.fill(x,4,z,x,10,z,"minecraft:stripped_spruce_log[axis=y]")
     for z in (cz-3,cz+3):
-        b.fill(back_x,6,z,back_x,8,z,"minecraft:light_blue_stained_glass")
-        b.set(back_x,5,z,"minecraft:spruce_trapdoor")
-    # Open service window, counter and decorated display wall.
-    b.fill(front_x,4,cz-3,front_x,7,cz+3,"minecraft:air")
-    b.fill(front_x,8,cz-4,front_x,8,cz+4,"minecraft:spruce_planks")
-    b.fill(front_x-1 if side=="west" else front_x+1,4,cz-3,
-           front_x-1 if side=="west" else front_x+1,5,cz+3,"minecraft:dark_oak_planks")
+        b.fill(back,6,z,back,8,z,"minecraft:light_blue_stained_glass")
+    counter=front-1 if side=="west" else front+1
+    b.fill(counter,4,cz-3,counter,5,cz+3,"minecraft:dark_oak_planks")
     stand_x=cx+3 if side=="west" else cx-3
     b.disk(stand_x,cz,3,3,"minecraft:stone_bricks")
     b.disk(stand_x,cz,4,2,"minecraft:calcite")
     b.set(stand_x,4,cz,"minecraft:gold_block")
-    # Distinct steep snow roof.
+    # Open front arch and coloured canopy.
+    b.fill(front,4,cz-2,front,7,cz+2,"minecraft:air")
+    b.fill(front,8,cz-4,front,8,cz+4,"minecraft:spruce_planks")
+    if side=="west":
+        b.fill(x2,8,cz-4,x2+3,8,cz+4,"minecraft:spruce_planks")
+        b.fill(x2+1,9,cz-4,x2+3,9,cz+4,accent)
+    else:
+        b.fill(x1-3,8,cz-4,x1,8,cz+4,"minecraft:spruce_planks")
+        b.fill(x1-3,9,cz-4,x1-1,9,cz+4,accent)
+    # Pitched roof.
     for rise in range(6):
         y=10+rise
-        lx=cx-7+rise
-        rx=cx+7-rise
+        lx,rx=cx-7+rise,cx+7-rise
         for z in range(z1-1,z2+2):
             b.set(lx,y,z,"minecraft:spruce_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]")
             b.set(rx,y,z,"minecraft:spruce_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]")
@@ -1058,26 +1019,18 @@ def npc_booth(b,cx,cz,side="west",accent="minecraft:red_wool"):
                 b.set(lx,y+1,z,"minecraft:snow")
                 b.set(rx,y+1,z,"minecraft:snow")
     b.fill(cx-1,16,z1-1,cx+1,16,z2+1,"minecraft:dark_oak_log[axis=z]")
-    # Front awning and winter garland.
-    if side=="west":
-        b.fill(x2,8,cz-4,x2+3,8,cz+4,"minecraft:spruce_planks")
-        b.fill(x2+1,9,cz-4,x2+3,9,cz+4,accent)
-    else:
-        b.fill(x1-3,8,cz-4,x1,8,cz+4,"minecraft:spruce_planks")
-        b.fill(x1-3,9,cz-4,x1-1,9,cz+4,accent)
     for x in (x1,x2):
         b.set(x,9,z1-1,"minecraft:lantern[hanging=false]")
         b.set(x,9,z2+1,"minecraft:lantern[hanging=false]")
 
 
 def crystal_case_hall(b,cx,cz,slots):
-    """Grand enclosed crystal hall with a gabled roof and five plinth bays."""
+    """Enclosed grand crystal hall with arched front, glass walls and five illuminated bays."""
     hw,hd=24,12
     x1,x2,z1,z2=cx-hw,cx+hw,cz-hd,cz+hd
     b.fill(x1-2,2,z1-2,x2+2,2,z2+2,"minecraft:stone_bricks")
     b.fill(x1,3,z1,x2,3,z2,"minecraft:polished_andesite")
     b.fill(x1+2,3,z1+2,x2-2,3,z2-2,"minecraft:calcite")
-    # Strong stone piers and dark timber frames.
     for x in range(x1,x2+1,8):
         for z in (z1,z2):
             b.fill(x-1,4,z-1,x+1,4,z+1,"minecraft:stone_bricks")
@@ -1086,39 +1039,30 @@ def crystal_case_hall(b,cx,cz,slots):
     for z in range(z1+6,z2,6):
         for x in (x1,x2):
             b.fill(x,5,z,x,11,z,"minecraft:stripped_spruce_log[axis=y]")
-    # Frosted-glass panels between the columns.
     for z in (z1,z2):
         for x in range(x1+2,x2-1,4):
             b.fill(x,7,z,x+1,9,z,"minecraft:light_blue_stained_glass")
-            b.set(x,6,z,"minecraft:spruce_trapdoor")
-            b.set(x,10,z,"minecraft:spruce_trapdoor")
     for x in (x1,x2):
         for z in range(z1+3,z2-2,5):
             b.fill(x,7,z,x,9,z+1,"minecraft:light_blue_stained_glass")
-    # Grand front entry and two flanking stone arches.
+    # South entrance with two pillars and a high beam.
     b.fill(cx-4,4,z2,cx+4,9,z2,"minecraft:air")
     for x in (cx-7,cx+7):
         b.fill(x,4,z2,x,12,z2,"minecraft:stone_bricks")
         b.set(x,13,z2,"minecraft:lantern[hanging=false]")
     b.fill(cx-8,12,z2,cx+8,12,z2,"minecraft:dark_oak_log[axis=x]")
     b.fill(cx-7,13,z2,cx+7,13,z2,"minecraft:quartz_block")
-    # Gable end and a tall symmetrical roof over the full hall.
+    # Gabled roof profile across the north/south axis.
     for rise in range(hd+1):
         y=12+rise
-        zf=cz-hd-1+rise
-        zb=cz+hd+1-rise
-        b.fill(x1-2,y,zf,x2+2,y,zf,"minecraft:spruce_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]")
-        b.fill(x1-2,y,zb,x2+2,y,zb,"minecraft:spruce_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]")
+        zf,zb=cz-hd-1+rise,cz+hd+1-rise
+        b.fill(x1-2,y,zf,x2+2,y,zf,"minecraft:spruce_planks")
+        b.fill(x1-2,y,zb,x2+2,y,zb,"minecraft:spruce_planks")
         if rise in (0,3,6,9):
             b.fill(x1-2,y+1,zf,x2+2,y+1,zf,"minecraft:snow")
             b.fill(x1-2,y+1,zb,x2+2,y+1,zb,"minecraft:snow")
-        if rise < hd:
-            span=hd-rise
-            for x in range(cx-span,cx+span+1):
-                b.set(x,y,z1,"minecraft:calcite")
-                b.set(x,y,z2,"minecraft:calcite")
     b.fill(cx-1,12+hd,cz-1,cx+1,12+hd,cz+1,"minecraft:dark_oak_log[axis=x]")
-    # Five individually lit display plinths down the hall.
+    # Five display plinths with crystal core and lanterns.
     for sx,sz in slots:
         b.fill(sx-3,4,sz-3,sx+3,4,sz+3,"minecraft:stone_bricks")
         b.fill(sx-2,5,sz-2,sx+2,5,sz+2,"minecraft:polished_blackstone")
@@ -1127,94 +1071,44 @@ def crystal_case_hall(b,cx,cz,slots):
         b.set(sx,8,sz,"minecraft:amethyst_block")
         for dx in (-2,2):
             b.set(sx+dx,6,sz,"minecraft:lantern[hanging=false]")
-    # Hanging chandeliers and benches around the interior perimeter.
     for x in (cx-15,cx-5,cx+5,cx+15):
         b.fill(x,10,cz-2,x,10,cz+2,"minecraft:chain")
         b.set(x,9,cz,"minecraft:lantern[hanging=false]")
-    b.fill(cx-17,4,z1+3,cx-14,4,z2-3,"minecraft:spruce_slab[type=top,waterlogged=false]")
-    b.fill(cx+14,4,z1+3,cx+17,4,z2-3,"minecraft:spruce_slab[type=top,waterlogged=false]")
 
 
-def wooden_bridge(b,cx,cz,length=17):
-    """Raised timber bridge with stone abutments and lantern posts."""
-    x1,x2=cx-length//2,cx+length//2
-    b.fill(x1-2,2,cz-3,x2+2,2,cz+3,"minecraft:stone_bricks")
-    b.fill(x1,3,cz-2,x2,3,cz+2,"minecraft:spruce_planks")
-    b.fill(x1,4,cz-2,x2,4,cz-2,"minecraft:spruce_fence")
-    b.fill(x1,4,cz+2,x2,4,cz+2,"minecraft:spruce_fence")
-    for x in range(x1,x2+1,4):
-        b.fill(x,4,cz-3,x,7,cz-3,"minecraft:stripped_spruce_log[axis=y]")
-        b.fill(x,4,cz+3,x,7,cz+3,"minecraft:stripped_spruce_log[axis=y]")
-        b.set(x,8,cz-3,"minecraft:lantern[hanging=false]")
-        b.set(x,8,cz+3,"minecraft:lantern[hanging=false]")
-    for x in (x1-1,x2+1):
-        b.fill(x,2,cz-3,x,5,cz+3,"minecraft:stone_bricks")
-        b.fill(x,6,cz-2,x,6,cz+2,"minecraft:stone_brick_slab[type=top,waterlogged=false]")
-
-
-def switchback_trail(b,cx,cz,rx,rz,peak,seed=0):
-    """Carve a stepped stone walking route to a snowy hill lookout."""
-    # Zig-zag approach, rising one block at a time toward the summit.
-    points=[]
+def switchback_trail(b,cx,cz,rx,rz,peak):
+    """A stone-and-lantern footpath climbs from the snowfield to the lookout."""
     for i in range(17):
         t=i/16
-        x=round(cx-rx*0.92+rx*1.72*t)
-        z=round(cz+rz*0.58-((i%8)/7)*rz*0.82 if i<8 else cz-rz*0.24+((i-8)/8)*rz*0.48)
-        points.append((x,z))
-    for i,(x,z) in enumerate(points):
-        ground=ridge_height(cx,cz,rx,rz,peak,x,z)
+        x=round(cx-rx*.90+rx*1.72*t)
+        if i<8:
+            z=round(cz+rz*.55-(i/7)*rz*.8)
+        else:
+            z=round(cz-rz*.25+((i-8)/8)*rz*.5)
+        y=ridge_height(cx,cz,rx,rz,peak,x,z)
         for dx in (-1,0,1):
             for dz in (-1,0,1):
-                b.set(x+dx,ground,z+dz,"minecraft:stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]")
+                b.set(x+dx,y,z+dz,"minecraft:stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]")
         if i%4==0:
-            b.set(x+2,ground+1,z,"minecraft:lantern[hanging=false]")
-            b.set(x-2,ground+1,z,"minecraft:spruce_fence")
+            b.set(x+2,y+1,z,"minecraft:lantern[hanging=false]")
 
-
-def terrace_garden(b,cx,cz,base=2):
-    """Small raised winter garden with stone retaining edge and a stair entrance."""
-    b.fill(cx-8,base,cz-7,cx+8,base,cz+7,"minecraft:stone_bricks")
-    b.fill(cx-7,base+1,cz-6,cx+7,base+1,cz+6,"minecraft:snow_block")
-    b.fill(cx-8,base+1,cz-7,cx+8,base+2,cz-7,"minecraft:stone_bricks")
-    b.fill(cx-8,base+1,cz+7,cx+8,base+2,cz+7,"minecraft:stone_bricks")
-    b.fill(cx-8,base+1,cz-6,cx-8,base+2,cz+6,"minecraft:stone_bricks")
-    b.fill(cx+8,base+1,cz-6,cx+8,base+2,cz+6,"minecraft:stone_bricks")
-    for dx,dz in [(-4,-3),(4,-3),(-4,3),(4,3)]:
-        spruce_tree(b,cx+dx,cz+dz,6,2,base_y=base+2)
-    b.fill(cx-2,base+1,cz+6,cx+2,base+1,cz+8,"minecraft:stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]")
-    for dx in (-6,0,6):
-        b.set(cx+dx,base+3,cz,"minecraft:lantern[hanging=false]")
-
-
-ff = max(0,y-nh)
-        if diff:
-            drop = diff*vertical
-            draw.polygon([bottom,left,(left[0],left[1]+drop),(bottom[0],bottom[1]+drop)],
-                         fill=shade(color,0.82))
-        draw.polygon([top,right,bottom,left],fill=color)
-
-    draw.rectangle((0,0,width-1,height-1),outline=(55,75,91),width=4)
-    image.save(path)
 
 def build():
     b=Builder()
     ground_and_roads(b)
 
-    # Four major alpine ridges frame the town; trees grow from their actual slopes.
+    # Four high alpine ridges create a real mountain backdrop.
     ridge_specs=[
-        (18,18,18,19,22,1),
-        (163,18,18,19,23,2),
-        (18,163,18,19,21,3),
-        (163,163,18,19,22,4),
+        (18,18,18,19,22,1),(163,18,18,19,23,2),
+        (18,163,18,19,21,3),(163,163,18,19,22,4)
     ]
     for spec in ridge_specs:
         snowy_ridge(b,*spec)
-    for spec in ridge_specs:
-        cx,cz,rx,rz,peak,seed=spec
-        switchback_trail(b,cx,cz,rx,rz,peak,seed)
+    for cx,cz,rx,rz,peak,seed in ridge_specs:
+        switchback_trail(b,cx,cz,rx,rz,peak)
     hilltop_lookout(b,163,18,ridge_height(163,18,18,19,23,163,18),18,19,23)
 
-    # Main civic square: decorated fir, stone compass, gifts and four ice sculptures.
+    # The town square is organised around a giant Christmas fir.
     christmas_tree(b)
     gift_piles(b)
     ice_sculpture(b,67,90,"snow_golem")
@@ -1222,48 +1116,37 @@ def build():
     ice_sculpture(b,90,67,"ice_crystal")
     ice_sculpture(b,90,113,"snow_golem")
 
-    # Crystal case hall at the north end of the town's main avenue.
+    # One enclosed crystal hall contains all five case display plinths.
     case_slots=[(72,24),(81,24),(90,24),(99,24),(108,24)]
     crystal_case_hall(b,90,24,case_slots)
 
-    # Six separate NPC chalets flank the side streets; each has its own style.
+    # Six separate NPC chalets flank the side streets.
     west_slots=[(24,72),(24,90),(24,108)]
     east_slots=[(156,72),(156,90),(156,108)]
-    booth_accents=[
-        "minecraft:red_wool","minecraft:green_wool","minecraft:blue_wool",
-        "minecraft:yellow_wool","minecraft:purple_wool","minecraft:cyan_wool"
-    ]
+    accents=["minecraft:red_wool","minecraft:green_wool","minecraft:blue_wool",
+             "minecraft:yellow_wool","minecraft:purple_wool","minecraft:cyan_wool"]
     for i,(x,z) in enumerate(west_slots+east_slots):
-        npc_booth(b,x,z,"west" if x<90 else "east",booth_accents[i])
+        npc_chalet(b,x,z,"west" if x<90 else "east",accents[i])
 
-    # The residential quarter: each building has a different purpose and facade.
-    alpine_house(b,43,50,hw=7,hd=7,style="inn",front="south")
-    alpine_house(b,137,50,hw=7,hd=7,style="bakery",front="south")
-    alpine_house(b,43,138,hw=7,hd=7,style="forge",front="north")
-    alpine_house(b,137,138,hw=7,hd=7,style="chapel",front="north")
-    alpine_house(b,72,164,hw=6,hd=6,style="fisher",front="north")
-    alpine_house(b,108,164,hw=11,hd=8,style="lodge",front="north")
+    # The residential quarter has six buildings with distinct purposes.
+    alpine_house(b,43,50,7,7,"inn","south")
+    alpine_house(b,137,50,7,7,"bakery","south")
+    alpine_house(b,43,138,7,7,"forge","north")
+    alpine_house(b,137,138,7,7,"chapel","north")
+    alpine_house(b,72,164,6,6,"fisher","north")
+    alpine_house(b,108,164,11,8,"lodge","north")
 
-    # Small colorful market kiosks fill the diagonal corners of the square.
+    # Small winter market, music pavilion and the landmark clock tower.
     market_stall(b,57,67,0)
     market_stall(b,123,67,1)
-    market_stall(b,57,113,2)
-    market_stall(b,123,113,3)
-
-    # A music pavilion, clock tower and frozen pond form three distant landmarks.
+    market_stall(b,57,110,2)
+    market_stall(b,123,110,3)
     music_stage(b,70,48)
     clock_tower(b,116,49)
     frozen_pond(b,82,126)
-    wooden_bridge(b,82,111,length=19)
     sleigh_display(b,112,132)
 
-    # Raised gardens and terraces soften the transition from plaza to streets.
-    planter(b,62,60,radius=3,variant=1)
-    planter(b,118,60,radius=3,variant=2)
-    planter(b,62,128,radius=3,variant=3)
-    planter(b,118,128,radius=3,variant=4)
-
-    # Dense evergreen groves fill the gaps between buildings and the hillsides.
+    # Landscaping keeps routes readable while filling empty corners.
     grove=[
         (35,18),(45,20),(134,20),(144,18),(17,42),(164,42),
         (17,135),(164,135),(36,158),(145,158),(33,33),(147,33),
@@ -1272,19 +1155,22 @@ def build():
         (61,60),(119,60),(61,120),(119,120),(18,90),(163,90),(90,18),(90,175)
     ]
     for i,(x,z) in enumerate(grove):
-        tree_base=2
+        base_y=2
         for rx0,rz0,rx,rz,peak,seed in ridge_specs:
             if ((x-rx0)/rx)**2+((z-rz0)/rz)**2<1:
-                tree_base=max(tree_base,ridge_height(rx0,rz0,rx,rz,peak,x,z))
-        spruce_tree(b,x,z,11+(i%4)*2,3+(i%2),base_y=tree_base)
+                base_y=max(base_y,ridge_height(rx0,rz0,rx,rz,peak,x,z))
+        spruce_tree(b,x,z,11+(i%4)*2,3+(i%2),base_y=base_y)
 
-    # Benches, lamp standards, banners as colour (no text signs), and overhead lights.
+    for x,z,kind in [(62,60,1),(118,60,2),(62,128,3),(118,128,4)]:
+        planter(b,x,z,radius=3,variant=kind)
     for x,z,facing in [
         (78,49,"south"),(102,49,"south"),(78,131,"north"),(102,131,"north"),
         (49,78,"east"),(131,78,"west"),(49,102,"east"),(131,102,"west"),
         (76,76,"north"),(104,76,"north"),(76,104,"south"),(104,104,"south")
     ]:
         bench(b,x,z,facing)
+
+    # Warm lamps and overhead garlands frame the main square.
     for angle in range(0,360,15):
         a=math.radians(angle)
         lamp(b,round(CX+34*math.cos(a)),round(CZ+34*math.sin(a)),True)
@@ -1297,16 +1183,33 @@ def build():
     garland(b,114,66,66,114,17)
 
     metadata = {
-        "name":"Snowpine Winter Hub",
+        "name":"Snowpine Winter Town",
         "minecraft_java":"1.21.4+",
         "world_folder":"Snowpine_Winter_Spawn",
         "dimensions":{"width":W,"height":H,"length":L},
         "world_spawn":{"x":90,"y":69,"z":132},
         "world_border":{"center_x":90,"center_z":90,"diameter":174},
-        "case_positions":[{"x":x,"y":69,"z":z} for x,z in case_slots],
-        "npc_positions":[{"x":x+3 if x<90 else x-3,"y":69,"z":z,"facing":"east" if x<90 else "west"} for x,z in west_slots+east_slots],
-        "features":["large open plaza","giant decorated Christmas tree","six distinct alpine buildings: inn, bakery, forge, chapel, fisher cabin and grand lodge","five case display points","six individual NPC chalet booths","six individual covered NPC chalets","frozen pond with a timber bridge","spruce groves","four raised alpine ridges with rock shelves and switchback trails","hilltop timber lookout","uneven stepped terrain","wide icy promenades","warm lantern lighting and dense street decor","four colourful market kiosks","benches, raised planters, ice sculptures, gift piles, music stage, clock tower, sleigh, frozen pond, timber bridge and overhead garlands"],
-        "notes":["Vanilla blocks only","No sign spam","No exit to the ordinary survival world","NPC and case mechanics are connected separately through server plugins"],
+        "case_positions":[{"x":x,"y":73,"z":z} for x,z in case_slots],
+        "npc_positions":[{"x":x+3 if x<90 else x-3,"y":69,"z":z,
+                          "facing":"east" if x<90 else "west"} for x,z in west_slots+east_slots],
+        "features":[
+            "large patterned town square and giant decorated Christmas tree",
+            "four high snowy mountain ridges with rocky shoulders and switchback trails",
+            "hilltop timber lookout",
+            "six distinct alpine buildings: inn, bakery, forge, chapel, fisher cabin and grand lodge",
+            "five-place enclosed crystal case hall",
+            "six individual NPC chalets",
+            "four colourful market kiosks",
+            "music pavilion, clock tower and frozen pond",
+            "sleigh display, gift piles, ice sculptures, lanterns and overhead garlands",
+            "standard vanilla world generation outside the prebuilt hub area"
+        ],
+        "notes":[
+            "Vanilla blocks only",
+            "No text signs or exit to ordinary survival world",
+            "Keep this save as a separate hub world; do not overwrite world, world_nether or world_the_end",
+            "NPC and case mechanics are connected separately through server plugins"
+        ],
         "palette_entries":len(b.palette),
         "non_air_blocks":sum(value != 0 for value in b.blocks),
     }
