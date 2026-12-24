@@ -77,58 +77,67 @@ class Builder:
 
 
 def ground_and_roads(b):
-    # Circular snow island surrounded by a frozen lake, not an empty void.
+    # A continuous snowy village square with a soft forest-and-snowbank perimeter.
     for z in range(L):
         for x in range(W):
-            d = math.hypot(x-CX, z-CZ)
+            edge = min(x, z, W-1-x, L-1-z)
             b.set(x, 0, z, "minecraft:bedrock")
-            if d <= 84:
-                b.set(x, 1, z, "minecraft:stone_bricks")
-                b.set(x, 2, z, "minecraft:snow_block")
-                if d > 80:
-                    b.set(x, 2, z, "minecraft:polished_andesite")
-                if d > 82:
-                    b.set(x, 3, z, "minecraft:stone_brick_slab[type=top,waterlogged=false]")
-            else:
-                b.set(x, 1, z, "minecraft:blue_ice")
-                b.set(x, 2, z, "minecraft:ice")
-                if (x*7 + z*11) % 29 == 0:
-                    b.set(x, 2, z, "minecraft:packed_ice")
+            b.set(x, 1, z, "minecraft:stone_bricks")
+            top = 2 if edge >= 9 else 2 + max(0, (9-edge+2)//3)
+            for y in range(2, top+1):
+                b.set(x, y, z, "minecraft:snow_block")
+            if edge <= 2:
+                b.set(x, top+1, z, "minecraft:snow")
+            elif edge <= 5 and (x+z) % 4 == 0:
+                b.set(x, top+1, z, "minecraft:snow")
 
-    # Large central square and concentric ring paving.
-    for z in range(CZ-39, CZ+40):
-        for x in range(CX-39, CX+40):
-            d = math.hypot(x-CX, z-CZ)
-            if d <= 38:
-                if 28 <= d <= 30:
+    # A spacious rectangular village green with a patterned stone plaza.
+    for z in range(CZ-40, CZ+41):
+        for x in range(CX-40, CX+41):
+            dx, dz = abs(x-CX), abs(z-CZ)
+            d = max(dx, dz)
+            if d <= 39:
+                if d in (37, 38, 39):
+                    block = "minecraft:stone_bricks"
+                elif d in (29, 30):
                     block = "minecraft:packed_ice"
-                elif 31 <= d <= 32:
+                elif d in (27, 28):
                     block = "minecraft:polished_andesite"
-                elif round(d) % 8 == 0:
+                elif (x//4 + z//4) % 2 == 0:
                     block = "minecraft:calcite"
-                elif (x+z) % 11 == 0:
+                elif (x+z) % 9 == 0:
                     block = "minecraft:smooth_quartz"
                 else:
                     block = "minecraft:polished_andesite"
                 b.set(x, 2, z, block)
 
-    # Broad four-way paths and smaller diagonals to the village cottages.
-    for end in [(CX, 24), (CX, 158), (24, CZ), (156, CZ)]:
-        b.path(CX, CZ, end[0], end[1], 13)
-    for end in [(43, 43), (137, 43), (50, 148), (137, 137)]:
-        b.path(CX, CZ, end[0], end[1], 9)
+    # Broad paved avenues connect the plaza to every part of the village.
+    for end in [(CX, 13), (CX, 168), (13, CZ), (168, CZ)]:
+        b.path(CX, CZ, end[0], end[1], 13, "minecraft:calcite")
+        b.path(CX, CZ, end[0], end[1], 2, "minecraft:packed_ice")
+    for end in [(44, 51), (136, 51), (48, 148), (136, 143), (90, 158),
+                (57,67), (123,67), (57,113), (123,113), (45,122)]:
+        b.path(CX, CZ, end[0], end[1], 9, "minecraft:calcite")
+        b.path(CX, CZ, end[0], end[1], 1, "minecraft:blue_ice")
 
-    # Circular promenade with blue-ice edging around the central garden.
+    # A snowflake-shaped circular garden and promenade around the giant tree.
     b.disk(CX, CZ, 2, 27, "minecraft:packed_ice", inner=25)
     b.disk(CX, CZ, 2, 24, "minecraft:polished_andesite", inner=23)
-
-    # Decorative stone and lantern rim.
-    for angle in range(0, 360, 10):
+    for angle in range(0, 360, 45):
         a = math.radians(angle)
-        x, z = round(CX+82*math.cos(a)), round(CZ+82*math.sin(a))
-        b.fill(x-1, 3, z-1, x+1, 4, z+1, "minecraft:stone_bricks")
-        b.set(x, 5, z, "minecraft:lantern[hanging=false]")
+        for radius in (21, 23, 25):
+            x, z = round(CX+radius*math.cos(a)), round(CZ+radius*math.sin(a))
+            b.set(x, 2, z, "minecraft:sea_lantern" if radius == 23 else "minecraft:calcite")
 
+    # Low stone edging and evenly spaced lanterns make the square boundary legible.
+    for x in range(6, W-6, 8):
+        for z in (5, L-6):
+            b.fill(x-1, 3, z-1, x+1, 4, z+1, "minecraft:stone_bricks")
+            b.set(x, 5, z, "minecraft:lantern[hanging=false]")
+    for z in range(14, L-14, 8):
+        for x in (5, W-6):
+            b.fill(x-1, 3, z-1, x+1, 4, z+1, "minecraft:stone_bricks")
+            b.set(x, 5, z, "minecraft:lantern[hanging=false]")
 
 def cabin(b, cx, cz, hw=8, hd=7, dark=False, style="cabin"):
     """A proper timber-and-stone alpine chalet with a steep pitched roof."""
