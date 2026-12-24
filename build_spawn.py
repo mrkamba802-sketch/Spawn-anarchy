@@ -706,6 +706,12 @@ def preview(b, path):
         "minecraft:blue_wool": (65,123,180), "minecraft:yellow_wool": (235,194,71),
         "minecraft:lantern[hanging=false]": (247,178,71), "minecraft:amethyst_block": (155,104,181),
         "minecraft:dark_oak_log[axis=x]": (70,45,33), "minecraft:flowering_azalea_leaves[persistent=true,distance=1]": (61,123,86),
+        "minecraft:spruce_stairs": (89,63,42), "minecraft:dark_oak_stairs": (62,43,31),
+        "minecraft:quartz_block": (242,239,228), "minecraft:stone": (95,103,109),
+        "minecraft:andesite": (117,127,132), "minecraft:powder_snow": (249,253,255),
+        "minecraft:dead_bush": (130,117,78), "minecraft:oak_log": (113,85,57),
+        "minecraft:cyan_wool": (38,150,155), "minecraft:purple_wool": (126,65,161),
+        "minecraft:blast_furnace": (77,78,82), "minecraft:smoker": (101,80,62),
     }
     reverse = {v:k for k,v in b.palette.items()}
     for z in range(L):
@@ -717,7 +723,8 @@ def preview(b, path):
                     top = value
                     break
             if top:
-                color = colors.get(reverse[top], (170,185,196))
+                state = reverse[top]
+                color = colors.get(state.split("[",1)[0], colors.get(state, (170,185,196)))
                 for yy in range(z*scale,(z+1)*scale):
                     for xx in range(x*scale,(x+1)*scale):
                         pixels[xx,yy] = color
@@ -829,6 +836,12 @@ def preview_iso(b, path):
         "minecraft:amethyst_block": (155,104,181),
         "minecraft:gold_block": (235,190,67),
         "minecraft:dark_oak_log[axis=x]": (66,43,32),
+        "minecraft:spruce_stairs": (89,63,42), "minecraft:dark_oak_stairs": (62,43,31),
+        "minecraft:quartz_block": (242,239,228), "minecraft:stone": (95,103,109),
+        "minecraft:andesite": (117,127,132), "minecraft:powder_snow": (249,253,255),
+        "minecraft:dead_bush": (130,117,78), "minecraft:oak_log": (113,85,57),
+        "minecraft:cyan_wool": (38,150,155), "minecraft:purple_wool": (126,65,161),
+        "minecraft:blast_furnace": (77,78,82), "minecraft:smoker": (101,80,62),
     }
     reverse = {idx: state for state, idx in b.palette.items()}
     heights = [[0 for _ in range(L)] for _ in range(W)]
@@ -863,7 +876,7 @@ def preview_iso(b, path):
         left = (sx-tile_w/2,sy+tile_h/2)
         bottom = (sx,sy+tile_h)
         right = (sx+tile_w/2,sy+tile_h/2)
-        color = colors.get(state,(165,178,187))
+        color = colors.get(state.split("[",1)[0], colors.get(state,(165,178,187)))
 
         # Exposed right/east face.
         nh = heights[x+1][z] if x+1 < W else 0
