@@ -295,7 +295,7 @@ def _level_dat(level_name: str, region_size: int, builder) -> bytes:
     border_size = getattr(builder, 'border_size', min(builder.W, builder.L) - 10)
     world_gen = [
         T(1, "bonus_chest", 0),
-        T(1, "generate_features", 0),
+        T(1, "generate_features", 1),
         T(4, "seed", 12042024),
         T(10, "dimensions", [_dimension_overworld(), _dimension_nether(), _dimension_end()]),
     ]
