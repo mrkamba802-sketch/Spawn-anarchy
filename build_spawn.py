@@ -851,7 +851,7 @@ def preview_iso(b,path):
             x=idx%W
             z=(idx//W)%L
             y=idx//(W*L)
-            blocks.append((x+z,y,x,y,z,value))
+            blocks.append((x+z,y,x,z,value))
     blocks.sort()
     ox=width/2
     oy=margin+H*vertical
