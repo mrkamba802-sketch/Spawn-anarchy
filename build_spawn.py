@@ -547,16 +547,96 @@ def christmas_tree(b):
         b.set(CX+dx, 5, CZ+dz, "minecraft:lantern[hanging=false]")
 
 
-def spruce_tree(b, cx, cz, height=13, radius=4):
-    b.fill(cx, 2, cz, cx, 2+height, cz, "minecraft:spruce_log[axis=y]")
+def spruce_tree(b, cx, cz, height=13, radius=4, base_y=2):
+    b.fill(cx, base_y, cz, cx, base_y+height, cz, "minecraft:spruce_log[axis=y]")
     for layer in range(2, height+1, 2):
         r = max(1, radius-layer//3)
         for z in range(cz-r, cz+r+1):
             for x in range(cx-r, cx+r+1):
                 if abs(x-cx)+abs(z-cz) <= r+1:
-                    b.set(x, 2+layer, z, "minecraft:spruce_leaves[persistent=true,distance=1]")
+                    b.set(x, base_y+layer, z, "minecraft:spruce_leaves[persistent=true,distance=1]")
                     if (x+z+layer) % 9 == 0:
-                        b.set(x, 3+layer, z, "minecraft:snow")
+                        b.set(x, base_y+layer+1, z, "minecraft:snow")
+
+
+def ridge_height(cx, cz, rx, rz, peak, x, z):
+    nx = (x-cx)/rx
+    nz = (z-cz)/rz
+    radius = math.sqrt(nx*nx + nz*nz)
+    if radius >= 1:
+        return 2
+    # Uneven summit and shoulders create a natural, asymmetrical mountain profile.
+    variation = 0.10*math.sin(x*0.7) + 0.07*math.cos(z*0.55) + 0.05*math.sin((x+z)*0.31)
+    profile = max(0.0, 1.0-radius+variation)
+    return 2 + max(1, int(peak * (profile ** 0.72)))
+
+
+def snowy_ridge(b, cx, cz, rx=12, rz=13, peak=13, seed=0):
+    """Raise a natural snowy hill with stone shoulders, exposed cliff ribs and snow cap."""
+    x0, x1 = max(1,cx-rx-1), min(W-2,cx+rx+1)
+    z0, z1 = max(1,cz-rz-1), min(L-2,cz+rz+1)
+    for z in range(z0,z1+1):
+        for x in range(x0,x1+1):
+            top = ridge_height(cx,cz,rx,rz,peak,x,z)
+            if top <= 2:
+                continue
+            nx = (x-cx)/rx
+            nz = (z-cz)/rz
+            radius = math.sqrt(nx*nx+nz*nz)
+            # Fill the hill, rather than placing a floating mound on the snow.
+            for y in range(3,top):
+                if y < top-3:
+                    block = "minecraft:stone"
+                elif y < top-1:
+                    block = "minecraft:packed_mud" if (x+z+seed)%7 else "minecraft:andesite"
+                else:
+                    block = "minecraft:dirt"
+                if y in (top-4, top-3) and (x*5+z*3+seed)%11 == 0:
+                    block = "minecraft:andesite"
+                b.set(x,y,z,block)
+            cap = "minecraft:snow_block"
+            if radius > .72 and (x+z+seed)%5 == 0:
+                cap = "minecraft:stone"
+            elif (x*7+z*11+seed)%13 == 0:
+                cap = "minecraft:powder_snow"
+            b.set(x,top,z,cap)
+            if (x+z+seed)%4 == 0:
+                b.set(x,top+1,z,"minecraft:snow")
+
+    # Exposed, jagged stone shelves around the middle slope.
+    for angle in range(0,360,18):
+        a=math.radians(angle)
+        for band in (0.66,0.82):
+            x=round(cx+rx*band*math.cos(a))
+            z=round(cz+rz*band*math.sin(a))
+            y=ridge_height(cx,cz,rx,rz,peak,x,z)
+            if (int(angle)+seed)%3:
+                b.fill(x-1,y-1,z-1,x+1,y,z+1,"minecraft:stone")
+                b.set(x,y+1,z,"minecraft:snow_block")
+
+    # Summit spruce trees stand on top of the hill rather than inside it.
+    summit_y = ridge_height(cx,cz,rx,rz,peak,cx,cz)
+    spruce_tree(b,cx-3,cz+2,height=10,radius=3,base_y=summit_y)
+    spruce_tree(b,cx+4,cz-3,height=8,radius=3,base_y=summit_y-1)
+    for dx,dz in [(-7,0),(7,1),(0,-7),(0,7)]:
+        x,z=cx+dx,cz+dz
+        y=ridge_height(cx,cz,rx,rz,peak,x,z)
+        if y>3:
+            b.set(x,y+1,z,"minecraft:spruce_leaves[persistent=true,distance=1]")
+            b.set(x+1,y+1,z,"minecraft:snow")
+
+
+def hilltop_lookout(b, cx, cz, base_y):
+    """A small timber lookout deck at the top of a ridge."""
+    b.fill(cx-5,base_y,cz-5,cx+5,base_y,cz+5,"minecraft:stone_bricks")
+    for x in (cx-4,cx+4):
+        for z in (cz-4,cz+4):
+            b.fill(x,base_y+1,z,x,base_y+5,z,"minecraft:spruce_fence")
+            b.set(x,base_y+6,z,"minecraft:lantern[hanging=false]")
+    b.fill(cx-4,base_y+4,cz-4,cx+4,base_y+4,cz+4,"minecraft:spruce_planks")
+    b.fill(cx-3,base_y+5,cz-3,cx+3,base_y+5,cz+3,"minecraft:spruce_planks")
+    b.fill(cx-2,base_y+6,cz-2,cx+2,base_y+6,cz+2,"minecraft:snow_block")
+    b.set(cx,base_y+7,cz,"minecraft:lantern[hanging=false]")
 
 
 def lamp(b, x, z, tall=False):
@@ -784,6 +864,18 @@ def preview_iso(b, path):
 def build():
     b = Builder()
     ground_and_roads(b)
+
+    # Natural elevation around the village: four snowy hills and a lookout.
+    ridge_specs = [
+        (20,24,12,13,14,1),
+        (161,24,12,13,17,2),
+        (20,163,12,13,15,3),
+        (161,163,12,13,16,4),
+    ]
+    for spec in ridge_specs:
+        snowy_ridge(b,*spec)
+    hilltop_lookout(b,161,24,ridge_height(161,24,12,13,17,161,24))
+
     christmas_tree(b)
 
     # Landmark case hall at the northern edge of the square.
@@ -821,7 +913,7 @@ def build():
     gift_piles(b)
 
     # Dense evergreen landscaping, raised planters and small benches.
-    grove = [(17,24),(30,17),(151,18),(164,29),(18,151),(29,164),(151,163),(165,150),
+    grove = [(30,17),(151,18),(164,29),(18,151),(29,164),(151,163),(165,150),
              (65,16),(115,16),(65,165),(115,165),(13,65),(13,115),(168,65),(168,115),
              (62,61),(118,61),(62,119),(118,119),(34,82),(146,82),(34,98),(146,98),
              (38,132),(31,139),(151,126),(158,133),(74,45),(106,45),(74,136),(106,136),
@@ -881,7 +973,7 @@ def build():
         "world_border":{"center_x":90,"center_z":90,"diameter":174},
         "case_positions":[{"x":x,"y":69,"z":z} for x,z in case_slots],
         "npc_positions":[{"x":x+3 if x<90 else x-3,"y":69,"z":z,"facing":"east" if x<90 else "west"} for x,z in west_slots+east_slots],
-        "features":["large open plaza","giant decorated Christmas tree","five detailed alpine chalets and lodge","five case display points","six individual NPC booths","six individual covered NPC chalets","frozen pond and bridge","spruce groves","wide icy promenades","warm lantern lighting and dense street decor","four striped market kiosks","benches, formal planters, ice sculptures, gift piles, stage, clock tower, sleigh and overhead garlands"],
+        "features":["large open plaza","giant decorated Christmas tree","five detailed alpine chalets and lodge","five case display points","six individual NPC booths","six individual covered NPC chalets","frozen pond and bridge","spruce groves","four raised snowy ridges with exposed rock shelves","hilltop timber lookout","uneven stepped terrain","wide icy promenades","warm lantern lighting and dense street decor","four striped market kiosks","benches, formal planters, ice sculptures, gift piles, stage, clock tower, sleigh and overhead garlands"],
         "notes":["Vanilla blocks only","No sign spam","No exit to the ordinary survival world","NPC and case mechanics are connected separately through server plugins"],
         "palette_entries":len(b.palette),
         "non_air_blocks":sum(value != 0 for value in b.blocks),
