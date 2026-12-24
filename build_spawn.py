@@ -13,10 +13,11 @@ from world_export import export_world
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "dist"
 OUT.mkdir(exist_ok=True)
-W = L = 192
+W = L = 224
 H = 64
 CX = CZ = 90
 BASE_Y = 64
+WORLD_OFFSET = 22
 
 
 class Builder:
@@ -24,8 +25,8 @@ class Builder:
         self.W, self.H, self.L = W, H, L
         self.palette = {"minecraft:air": 0}
         self.blocks = array("I", [0]) * (W * H * L)
-        self.spawn = (CX, BASE_Y + 5, 162)
-        self.border_center = (CX, CZ)
+        self.spawn = (CX + WORLD_OFFSET, BASE_Y + 5, 162 + WORLD_OFFSET)
+        self.border_center = (CX + WORLD_OFFSET, CZ + WORLD_OFFSET)
         self.border_size = 360.0
 
     def index(self, x, y, z):
@@ -78,23 +79,28 @@ class Builder:
 
 
 
-class OffsetBuilder:
-    """Apply a vertical offset to a local building while writing into the same world."""
-    def __init__(self, base, offset):
+
+class PlacedBuilder:
+    """Place a structure using local design coordinates and an elevation offset."""
+    def __init__(self,base,dx=0,dz=0,dy=0):
         self.base=base
-        self.offset=offset
+        self.dx=dx
+        self.dz=dz
+        self.dy=dy
     def set(self,x,y,z,block):
-        self.base.set(x,y+self.offset,z,block)
+        self.base.set(x+self.dx,y+self.dy,z+self.dz,block)
     def fill(self,x1,y1,z1,x2,y2,z2,block):
-        self.base.fill(x1,y1+self.offset,z1,x2,y2+self.offset,z2,block)
+        self.base.fill(x1+self.dx,y1+self.dy,z1+self.dz,
+                       x2+self.dx,y2+self.dy,z2+self.dz,block)
     def disk(self,cx,cz,y,radius,block,inner=0):
-        self.base.disk(cx,cz,y+self.offset,radius,block,inner)
+        self.base.disk(cx+self.dx,cz+self.dz,y+self.dy,radius,block,inner)
     def path(self,x1,z1,x2,z2,width=11,block="minecraft:calcite"):
-        self.base.path(x1,z1,x2,z2,width,block)
+        self.base.path(x1+self.dx,z1+self.dz,x2+self.dx,z2+self.dz,width,block)
 
 
 TERRACES = [
     (90,24,27,15,7,10),
+    (114,52,8,8,6,8),
     (24,90,9,38,5,8),
     (168,90,9,38,7,10),
     (42,46,11,11,8,12),
@@ -227,76 +233,133 @@ def terrace_level(cx,cz):
     return terrain_height_at(cx,cz)
 
 
+def terrain_height_at(x,z):
+    height=2
+    for cx,cz,hw,hd,level,runout in TERRACES:
+        outside=max(abs(x-cx)-hw,abs(z-cz)-hd)
+        if outside<=0:
+            level_here=level
+        elif outside<runout:
+            level_here=level-max(1,math.ceil(outside*(level-2)/runout))
+        else:
+            level_here=2
+        height=max(height,level_here)
+    for cx,cz,rx,rz,peak,seed in MOUNTAINS:
+        nx=(x-cx)/rx
+        nz=(z-cz)/rz
+        radius=math.sqrt(nx*nx+nz*nz)
+        if radius<1:
+            ripple=.07*math.sin(x*.37+seed)+.06*math.cos(z*.31-seed)+.035*math.sin((x+z)*.22)
+            profile=max(0.0,1-radius+ripple)
+            height=max(height,2+int(peak*(profile**.78)))
+    for cx,cz,rx,rz,peak in [(90,8,34,13,8),(8,94,12,42,7),(183,94,12,42,8),(90,183,34,12,7)]:
+        radius=math.sqrt(((x-cx)/rx)**2+((z-cz)/rz)**2)
+        if radius<1:
+            height=max(height,2+int(peak*((1-radius)**1.35)))
+    # A softly rolling forest apron extends beyond the town's build footprint.
+    outside=max(-x,x-180,-z,z-180,0)
+    if outside>0:
+        height=max(height,2+int(4*max(0,1-outside/22)))
+    return min(height,48)
+
+
+def build_terrain(b):
+    """Build solid terrain over the full chunk-aligned world footprint."""
+    for wz in range(L):
+        for wx in range(W):
+            x=wx-WORLD_OFFSET
+            z=wz-WORLD_OFFSET
+            top=terrain_height_at(x,z)
+            b.set(wx,0,wz,"minecraft:bedrock")
+            b.set(wx,1,wz,"minecraft:stone")
+            for y in range(2,top+1):
+                if y==top:
+                    block="minecraft:snow_block"
+                elif y>=top-2:
+                    block="minecraft:dirt"
+                elif y>=top-5:
+                    block="minecraft:andesite"
+                else:
+                    block="minecraft:stone"
+                b.set(wx,y,wz,block)
+            if top>=8 and (x*7+z*13)%17==0:
+                b.set(wx,top+1,wz,"minecraft:snow")
+
+
+def retaining_walls(b):
+    """Stone-faced retaining walls and buttresses around raised civic terraces."""
+    for cx,cz,hw,hd,level,runout in TERRACES:
+        # North and south edges.
+        for x in range(cx-hw,cx+hw+1):
+            for z,outer_z in ((cz-hd,cz-hd-1),(cz+hd,cz+hd+1)):
+                outside=terrain_height_at(x,outer_z)
+                if outside<level-1:
+                    b.fill(x,outside+1,z,x,level,z,"minecraft:stone_bricks")
+                    if (x-cx)%4==0:
+                        b.fill(x,outside+1,z-1,x,level-1,z+1,"minecraft:stone_bricks")
+                    b.set(x,level+1,z,"minecraft:stone_brick_slab[type=top,waterlogged=false]")
+        # East and west edges.
+        for z in range(cz-hd,cz+hd+1):
+            for x,outer_x in ((cx-hw,cx-hw-1),(cx+hw,cx+hw+1)):
+                outside=terrain_height_at(outer_x,z)
+                if outside<level-1:
+                    b.fill(x,outside+1,z,x,level,z,"minecraft:stone_bricks")
+                    if (z-cz)%4==0:
+                        b.fill(x-1,outside+1,z,x+1,level-1,z,"minecraft:stone_bricks")
+                    b.set(x,level+1,z,"minecraft:stone_brick_slab[type=top,waterlogged=false]")
+
+
+def terrain_path(b,x1,z1,x2,z2,width=7,material="minecraft:stone_bricks"):
+    """Pave a path that follows the actual heightmap from the lower square to a terrace."""
+    dx,dz=x2-x1,z2-z1
+    steps=max(abs(dx),abs(dz),1)
+    previous_height=None
+    for i in range(steps+1):
+        x=round(x1+dx*i/steps)
+        z=round(z1+dz*i/steps)
+        h=terrain_height_at(x,z)
+        for oz in range(-width//2-1,width//2+2):
+            for ox in range(-width//2-1,width//2+2):
+                if ox*ox+oz*oz<=(width/2+0.7)**2:
+                    tx,tz=x+ox,z+oz
+                    th=terrain_height_at(tx,tz)
+                    b.set(tx,th,tz,material)
+        b.set(x,h,z,"minecraft:packed_ice")
+        if previous_height is not None and h!=previous_height:
+            if h>previous_height:
+                facing="south" if dz>0 else "north" if dz<0 else "east" if dx>0 else "west"
+            else:
+                facing="north" if dz>0 else "south" if dz<0 else "west" if dx>0 else "east"
+            b.set(x,h,z,f"minecraft:stone_brick_stairs[facing={facing},half=bottom,shape=straight,waterlogged=false]")
+        previous_height=h
+
+
+def connect_town_roads(b):
+    """Connect every raised district to the lower civic square."""
+    terrain_path(b,90,54,90,39,9,"minecraft:polished_andesite")
+    terrain_path(b,90,90,42,90,9,"minecraft:calcite")
+    for z in (70,90,110):
+        terrain_path(b,42,90,29,z,7,"minecraft:stone_bricks")
+    terrain_path(b,90,90,138,90,9,"minecraft:calcite")
+    for z in (70,90,110):
+        terrain_path(b,138,90,163,z,7,"minecraft:stone_bricks")
+    for point in [(42,55),(138,55),(42,128),(138,128),(68,149),(112,149)]:
+        terrain_path(b,90,90,point[0],point[1],7,"minecraft:calcite")
+    terrain_path(b,90,90,90,162,9,"minecraft:polished_andesite")
+    terrain_path(b,90,162,90,170,9,"minecraft:stone_bricks")
+    terrain_path(b,42,65,138,65,5,"minecraft:stone_bricks")
+    terrain_path(b,42,129,138,129,5,"minecraft:stone_bricks")
+
+
+def terrace_level(cx,cz):
+    return terrain_height_at(cx,cz)
+
+
 def ground_and_roads(b):
     build_terrain(b)
 
-    # Snowy alpine valley, a calm town centre and uneven outer terrain.
-    for z in range(L):
-        for x in range(W):
-            edge=min(x,z,W-1-x,L-1-z)
-            b.set(x,0,z,"minecraft:bedrock")
-            b.set(x,1,z,"minecraft:stone_bricks")
-            b.set(x,2,z,"minecraft:snow_block")
-            if edge<3 and (x+z)%2==0:
-                b.set(x,3,z,"minecraft:snow")
 
-    # The civic square is an octagonal composition, not a featureless circle.
-    for z in range(CZ-37,CZ+38):
-        for x in range(CX-37,CX+38):
-            dx,dz=abs(x-CX),abs(z-CZ)
-            d=max(dx,dz)+0.23*min(dx,dz)
-            if d<=36:
-                if d>=33:
-                    block="minecraft:stone_bricks"
-                elif 27<=d<=29:
-                    block="minecraft:packed_ice"
-                elif 24<=d<=25:
-                    block="minecraft:polished_andesite"
-                elif (x//3+z//3)%2:
-                    block="minecraft:calcite"
-                else:
-                    block="minecraft:polished_andesite"
-                b.set(x,2,z,block)
-
-    # Central medallion and four compass arms in quartz and sea lanterns.
-    b.disk(CX,CZ,2,18,"minecraft:polished_andesite")
-    b.disk(CX,CZ,2,15,"minecraft:calcite",inner=14)
-    b.disk(CX,CZ,2,12,"minecraft:packed_ice",inner=11)
-    b.disk(CX,CZ,2,8,"minecraft:stone_bricks",inner=7)
-    b.disk(CX,CZ,2,5,"minecraft:sea_lantern")
-    for direction in range(4):
-        for step in range(8,27):
-            if direction==0: x,z=CX,CZ-step
-            elif direction==1: x,z=CX+step,CZ
-            elif direction==2: x,z=CX,CZ+step
-            else: x,z=CX-step,CZ
-            b.set(x,2,z,"minecraft:quartz_block")
-            if step%3==0:
-                b.set(x,3,z,"minecraft:sea_lantern")
-
-    # Broad paved avenues connect the entrance, hall, homes and NPC lanes.
-    for end in [(90,40),(90,165),(40,90),(140,90)]:
-        b.path(CX,CZ,end[0],end[1],11,"minecraft:calcite")
-        b.path(CX,CZ,end[0],end[1],1,"minecraft:packed_ice")
-    for x in (34,147):
-        b.path(x,57,x,123,7,"minecraft:stone_bricks")
-    for z in (70,90,110):
-        b.path(29,z,34,z,5,"minecraft:calcite")
-        b.path(147,z,152,z,5,"minecraft:calcite")
-    for x in (42,138):
-        b.path(x,58,x,65,7,"minecraft:calcite")
-        b.path(x,126,x,133,7,"minecraft:calcite")
-    b.path(42,65,138,65,7,"minecraft:stone_bricks")
-    b.path(42,130,138,130,7,"minecraft:stone_bricks")
-    b.path(72,152,108,152,7,"minecraft:stone_bricks")
-    b.path(90,145,90,165,7,"minecraft:calcite")
-
-    # A stone border and lantern plinths frame the outer village.
-    for x in range(8,W-8,8):
-        for z in (7,L-8):
-            b.fill(x-1,3,z-1,x+1,4,z+1,"minecraft:stone_bricks")
-            b.set(x,5,z,"minecraft:lantern[hanging=false]")
-    for z in range(15,L-15,8):
+,8):
         for x in (7,W-8):
             b.fill(x-1,3,z-1,x+1,4,z+1,"minecraft:stone_bricks")
             b.set(x,5,z,"minecraft:lantern[hanging=false]")
@@ -906,139 +969,158 @@ def preview_iso(b,path):
 
 def build():
     b=Builder()
-    ground_and_roads(b)
+    build_terrain(b)
+    local=PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,0)
+    retaining_walls(local)
+    connect_town_roads(local)
 
-    # Four mountain ridges sit beyond the town blocks and give it a natural skyline.
-    ridges=[(18,18,16,17,19,1),(163,18,16,17,20,2),
-            (18,163,16,17,18,3),(163,163,16,17,19,4)]
-    for spec in ridges:
-        snowy_ridge(b,*spec)
-    for i,(cx,cz,rx,rz,peak,seed) in enumerate(ridges):
-        # A stepped trail and spruce lookout on each high shoulder.
-        for n in range(14):
-            t=n/13
-            x=round(cx-rx*.82+rx*1.55*t)
-            z=round(cz+rz*.42-((n%7)/6)*rz*.58 if n<7 else cz-rz*.16+((n-7)/6)*rz*.3)
-            y=ridge_height(cx,cz,rx,rz,peak,x,z)
-            b.set(x,y,z,"minecraft:stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]")
-            if n%4==0: b.set(x+2,y+1,z,"minecraft:lantern[hanging=false]")
+    # High mountain shoulders around the settlement, not detached corner decorations.
+    ridges=MOUNTAINS
+    for cx,cz,rx,rz,peak,seed in ridges:
+        for i in range(12):
+            t=i/11
+            x=round(cx-rx*.82+rx*1.6*t)
+            z=round(cz+rz*.42-((i%6)/5)*rz*.65 if i<6 else cz-rz*.23+((i-6)/5)*rz*.46)
+            y=terrain_height_at(x,z)
+            local.set(x,y+1,z,"minecraft:stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]")
+            if i%4==0:
+                local.set(x+2,y+2,z,"minecraft:lantern[hanging=false]")
 
-    # Landmark lookout on the north-east ridge.
-    b.fill(159,21,14,167,21,22,"minecraft:stone_bricks")
-    for x in (160,166):
-        for z in (15,21):
-            b.fill(x,22,z,x,27,z,"minecraft:spruce_fence")
-            b.set(x,28,z,"minecraft:lantern[hanging=false]")
-    b.fill(160,25,15,166,25,21,"minecraft:spruce_planks")
-    b.fill(161,26,16,165,26,20,"minecraft:snow_block")
+    # The ceremonial centre remains broad and mostly level; the town rises around it.
+    christmas_tree(local)
+    # A clear lower plaza ring with a star compass and decorative gift circle.
+    local.disk(CX,CZ,2,21,"minecraft:polished_andesite")
+    local.disk(CX,CZ,2,18,"minecraft:calcite",inner=17)
+    local.disk(CX,CZ,2,14,"minecraft:packed_ice",inner=13)
+    for direction in range(4):
+        for step in range(8,28):
+            if direction==0: x,z=CX,CZ-step
+            elif direction==1: x,z=CX+step,CZ
+            elif direction==2: x,z=CX,CZ+step
+            else: x,z=CX-step,CZ
+            local.set(x,2,z,"minecraft:quartz_block")
+            if step%3==0:
+                local.set(x,3,z,"minecraft:sea_lantern")
 
-    # Four distinct residential landmarks around the square.
-    alpine_building(b,42,46,8,8,"inn","south")
-    alpine_building(b,138,46,8,8,"bakery","south")
-    alpine_building(b,42,137,8,8,"forge","north")
-    alpine_building(b,138,137,8,8,"chapel","north")
-    alpine_building(b,68,157,7,7,"library","north")
-    alpine_building(b,112,157,10,8,"lodge","north")
-
-    # Glass-and-timber case hall occupies the north end of the ceremonial avenue.
+    # Case hall occupies its own raised north terrace.
     case_slots=[(70,24),(80,24),(90,24),(100,24),(110,24)]
-    crystal_hall(b,90,24,case_slots)
+    hall_level=terrace_level(90,24)
+    crystal_hall(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,hall_level-2),90,24,case_slots)
 
-    # Six separate NPC shops face inward to their own side street.
+    # Six NPC shops each stand on a different raised side terrace.
     npc_slots=[(22,70),(22,90),(22,110),(159,70),(159,90),(159,110)]
     accents=["minecraft:red_wool","minecraft:green_wool","minecraft:blue_wool",
              "minecraft:yellow_wool","minecraft:purple_wool","minecraft:cyan_wool"]
     for i,(x,z) in enumerate(npc_slots):
-        npc_shop(b,x,z,"west" if x<90 else "east",accents[i])
+        level=terrace_level(x,z)
+        npc_shop(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,level-2),
+                 x,z,"west" if x<90 else "east",accents[i])
 
-    # Four market kiosks, a clock tower and a seasonal pond.
-    market_stall(b,61,64,"minecraft:red_wool")
-    market_stall(b,119,64,"minecraft:green_wool")
-    market_stall(b,61,116,"minecraft:blue_wool")
-    market_stall(b,119,116,"minecraft:yellow_wool")
-    clock_tower(b,114,52)
-    frozen_pond(b,90,137)
-    wooden_bridge(b,90,137,19)
+    # Distinct homes occupy stepped terraces at different elevations.
+    homes=[
+        (42,46,8,8,"inn","south"),
+        (138,46,8,8,"bakery","south"),
+        (42,137,8,8,"forge","north"),
+        (138,137,8,8,"chapel","north"),
+        (68,157,7,7,"library","north"),
+        (112,157,10,8,"lodge","north")
+    ]
+    for x,z,hw,hd,style,front in homes:
+        level=terrace_level(x,z)
+        alpine_building(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,level-2),
+                        x,z,hw,hd,style,front)
 
-    # A large open-air arrival arch at the southern edge.
-    arrival_gate(b,90,170)
+    # The clock tower is placed on a separate shoulder above the main square.
+    tower_level=terrace_level(114,52)
+    clock_tower(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,tower_level-2),114,52)
 
-    # Giant Christmas tree and its gift circle form the centre of the composition.
-    christmas_tree(b)
+    # Four small winter market stalls on the lower plaza, separated from the main routes.
+    for x,z,accent in [(60,64,"minecraft:red_wool"),(120,64,"minecraft:green_wool"),
+                       (60,116,"minecraft:blue_wool"),(120,116,"minecraft:yellow_wool")]:
+        market_stall(local,x,z,accent)
 
-    # Winter gardens and seating soften the spaces between the buildings.
-    for cx,cz in [(31,64),(149,64),(31,119),(149,119),(68,43),(112,43),(68,137),(112,137)]:
-        winter_garden(b,cx,cz)
+    # Frozen pond and timber bridge sit in the lower southern valley.
+    frozen_pond(local,90,137)
+    wooden_bridge(local,90,137,19)
+
+    # Main arrival gate stands on its own raised landing; the spawn point is directly beyond it.
+    gate_level=terrace_level(90,170)
+    arrival_gate(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,gate_level-2),90,170)
+
+    # Stone terraces, gardens and benches give the plaza a human scale.
+    for x,z in [(57,66),(123,66),(57,114),(123,114)]:
+        winter_garden(local,x,z)
     for x,z,face in [
         (72,51,"south"),(108,51,"south"),(72,129,"north"),(108,129,"north"),
         (51,72,"east"),(129,72,"west"),(51,108,"east"),(129,108,"west"),
-        (75,75,"north"),(105,75,"north"),(75,105,"south"),(105,105,"south")
+        (76,76,"north"),(104,76,"north"),(76,104,"south"),(104,104,"south")
     ]:
-        bench(b,x,z,face)
+        bench(local,x,z,face)
 
-    # Layered fir groves around the town and along the foothills.
-    trees=[
+    # Dense spruce groves grow on the true terrain surface and the forest apron.
+    tree_positions=[
         (34,16,14),(48,18,12),(133,17,14),(148,16,12),
         (16,42,13),(165,42,14),(16,136,14),(165,136,12),
         (34,164,13),(48,163,11),(133,164,12),(148,163,13),
         (34,84,12),(34,99,13),(147,84,12),(147,99,13),
         (61,43,9),(119,43,10),(61,137,9),(119,137,10),
-        (15,90,13),(166,90,13),(90,15,12),(90,166,12)
+        (15,90,13),(166,90,13),(90,15,12),(90,166,12),
+        (-15,28,12),(-7,68,13),(-14,117,11),(-7,166,13),
+        (188,28,13),(196,68,12),(188,117,14),(196,166,11),
+        (30,-14,12),(78,-8,13),(126,-14,12),(170,-7,14),
+        (30,188,12),(78,196,11),(126,188,13),(170,196,12)
     ]
-    for i,(x,z,h) in enumerate(trees):
-        base=2
-        for cx,cz,rx,rz,peak,seed in ridges:
-            if ((x-cx)/rx)**2+((z-cz)/rz)**2<1:
-                base=max(base,ridge_height(cx,cz,rx,rz,peak,x,z))
-        fir_tree(b,x,z,h,3+(i%2),base)
+    for i,(x,z,height) in enumerate(tree_positions):
+        base_y=terrain_height_at(x,z)+1
+        fir_tree(local,x,z,height,3+(i%2),base_y=base_y)
 
-    # Snow drifts, lantern lines and small decorative clusters.
-    for cx,cz,rx,rz in [
-        (28,48,4,3),(152,48,4,3),(29,135,4,3),(151,135,4,3),
-        (60,148,5,3),(121,148,5,3),(53,30,4,3),(128,30,4,3)
-    ]:
-        snow_drift(b,cx,cz,rx,rz,3)
+    # Snow drifts at the foot of the slopes, kept away from the playable roads.
+    for x,z,rx,rz in [(29,48,4,3),(151,48,4,3),(29,135,4,3),(151,135,4,3),
+                      (60,148,5,3),(121,148,5,3),(53,30,4,3),(128,30,4,3)]:
+        h=terrain_height_at(x,z)
+        snow_drift(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,h-2),x,z,rx,rz,3)
 
+    # Lighting on low plaza level and on the stepped entrances to the raised quarters.
     for angle in range(0,360,15):
         a=math.radians(angle)
-        lamp_post(b,round(CX+34*math.cos(a)),round(CZ+34*math.sin(a)),True)
-    for x,z in [(90,41),(90,139),(41,90),(139,90),(49,49),(131,49),(49,131),(131,131),
-                (34,60),(34,120),(147,60),(147,120),(90,155),(90,180)]:
-        lamp_post(b,x,z,True)
-    for x,z,variant in [(52,65,1),(128,65,0),(52,115,0),(128,115,1)]:
-        flower_planter(b,x,z,3,variant)
-
-    # Warm strings of lights over the two main approaches.
+        lamp_post(local,round(CX+34*math.cos(a)),round(CZ+34*math.sin(a)),True)
+    for x,z in [(42,58),(138,58),(42,126),(138,126),(90,151),(90,179)]:
+        h=terrain_height_at(x,z)
+        lamp_post(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,h-2),x,z,True)
     for x in range(58,123,2):
-        b.set(x,18,90,"minecraft:glowstone" if x%8==0 else "minecraft:chain")
+        local.set(x,18,90,"minecraft:glowstone" if x%8==0 else "minecraft:chain")
     for z in range(57,124,2):
-        b.set(90,18,z,"minecraft:glowstone" if z%8==0 else "minecraft:chain")
+        local.set(90,18,z,"minecraft:glowstone" if z%8==0 else "minecraft:chain")
 
     metadata={
         "name":"Snowpine Winter Town",
         "minecraft_java":"1.21.4+",
         "world_folder":"Snowpine_Winter_Spawn",
         "dimensions":{"width":W,"height":H,"length":L},
-        "world_spawn":{"x":90,"y":68,"z":162},
-        "world_border":{"center_x":90,"center_z":90,"diameter":174},
-        "case_positions":[{"x":x,"y":70,"z":z} for x,z in case_slots],
-        "npc_positions":[{"x":x+4 if x<90 else x-4,"y":68,"z":z,
-                           "facing":"east" if x<90 else "west"} for x,z in npc_slots],
+        "world_spawn":{"x":90+WORLD_OFFSET,"y":BASE_Y+5,"z":162+WORLD_OFFSET},
+        "world_border":{"center_x":90+WORLD_OFFSET,"center_z":90+WORLD_OFFSET,"diameter":360},
+        "case_positions":[{"x":x+WORLD_OFFSET,"y":BASE_Y+14,"z":z+WORLD_OFFSET} for x,z in case_slots],
+        "npc_positions":[
+            {"x":(x+3 if x<90 else x-3)+WORLD_OFFSET,
+             "y":BASE_Y+terrace_level(x,z)+4,
+             "z":z+WORLD_OFFSET,
+             "facing":"east" if x<90 else "west"} for x,z in npc_slots
+        ],
         "features":[
-            "large patterned alpine town square and giant decorated Christmas tree",
-            "four high snowy mountain ridges and foothill spruce forests",
-            "six distinct alpine buildings with individual facades",
-            "grand enclosed crystal case hall with five plinth bays",
-            "six individual NPC shops facing the square",
-            "four colourful winter market kiosks",
+            "multi-level alpine winter town with a lower civic square and raised residential terraces",
+            "four large snowy mountain ridges with exposed stone faces and spruce forest",
+            "six distinct homes on different elevation platforms",
+            "separate raised glass-and-timber case hall with five display bays",
+            "six individually decorated NPC shops on raised side streets",
+            "stair roads, retaining walls and terraced approaches",
             "clock tower, frozen pond, timber bridge and grand arrival gate",
-            "raised gardens, benches, lantern lines and snow drifts",
-            "normal vanilla terrain generation outside the hub area"
+            "chunk-aligned 224x224 world footprint with snowy forest apron",
+            "vanilla Overworld, Nether and End world generation outside the built-up hub"
         ],
         "notes":[
             "Vanilla blocks only; no resource pack required",
             "No text signs or exits to the ordinary survival world",
-            "Load this as a separate hub world; keep world, world_nether and world_the_end unchanged",
+            "Keep this as a separate hub world; do not overwrite world, world_nether or world_the_end",
             "NPC and case interactions must be connected by server plugins"
         ],
         "palette_entries":len(b.palette),
