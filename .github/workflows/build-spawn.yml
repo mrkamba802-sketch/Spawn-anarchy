@@ -1,4 +1,4 @@
-name: Build winter world
+name: Build winter world ZIP
 
 on:
   push:
@@ -28,10 +28,15 @@ jobs:
       - name: Build full Minecraft Java world
         run: python build_world.py
 
-      - name: Upload ready-to-import world folder
+      - name: Prepare uploadable ZIP with world folder
+        run: |
+          mkdir -p package
+          cp -a dist/Snowpine_Winter_Spawn package/Snowpine_Winter_Spawn
+
+      - name: Upload single ZIP for hosting import
         uses: actions/upload-artifact@v4
         with:
-          name: snowpine-world-java-1.21.4
-          path: dist/Snowpine_Winter_Spawn/
+          name: Snowpine_Winter_Spawn
+          path: package/**
           if-no-files-found: error
           retention-days: 30
