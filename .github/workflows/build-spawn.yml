@@ -1,0 +1,34 @@
+name: Build winter spawn
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-spawn.yml"
+      - "winter_spawn_1.21.4.schem"
+      - "spawn_points.json"
+      - "INSTALL_RU.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare downloadable package
+        run: |
+          mkdir -p dist
+          cp winter_spawn_1.21.4.schem spawn_points.json INSTALL_RU.txt dist/
+
+      - name: Upload spawn artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: snowpine-winter-spawn-1.21.4
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

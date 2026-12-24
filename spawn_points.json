@@ -1,0 +1,29 @@
+{
+  "name": "Snowpine Winter Hub",
+  "minecraft_java": "1.21.4+",
+  "schematic_format": "Sponge Schematic v2",
+  "dimensions": {"width": 101, "height": 32, "length": 101},
+  "paste_origin": "The schematic's south-west-bottom corner is the paste origin (relative 0,0,0).",
+  "spawn": {"x": 50, "y": 4, "z": 70},
+  "case_display_stands": [
+    {"x": 43, "y": 3, "z": 14, "type": "decorative_pedestal"},
+    {"x": 50, "y": 3, "z": 14, "type": "decorative_pedestal"},
+    {"x": 57, "y": 3, "z": 14, "type": "decorative_pedestal"},
+    {"x": 46, "y": 3, "z": 20, "type": "decorative_pedestal"},
+    {"x": 54, "y": 3, "z": 20, "type": "decorative_pedestal"}
+  ],
+  "npc_standing_positions": [
+    {"x": 16, "y": 4, "z": 42, "facing": "east"},
+    {"x": 16, "y": 4, "z": 50, "facing": "east"},
+    {"x": 16, "y": 4, "z": 58, "facing": "east"},
+    {"x": 84, "y": 4, "z": 42, "facing": "west"},
+    {"x": 84, "y": 4, "z": 50, "facing": "west"},
+    {"x": 84, "y": 4, "z": 58, "facing": "west"}
+  ],
+  "notes": [
+    "Vanilla blocks only; no custom resource pack required.",
+    "NPC positions are prepared markers, not preconfigured entities.",
+    "The case pavilion contains decorative non-interactive display pedestals only.",
+    "No exit to the ordinary survival world is included."
+  ]
+}
