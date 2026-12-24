@@ -626,8 +626,13 @@ def snowy_ridge(b, cx, cz, rx=12, rz=13, peak=13, seed=0):
             b.set(x+1,y+1,z,"minecraft:snow")
 
 
-def hilltop_lookout(b, cx, cz, base_y):
-    """A small timber lookout deck at the top of a ridge."""
+def hilltop_lookout(b, cx, cz, base_y, rx, rz, peak):
+    """A small timber lookout deck anchored into the summit slope."""
+    for x in range(cx-4,cx+5):
+        for z in range(cz-4,cz+5):
+            ground = ridge_height(cx,cz,rx,rz,peak,x,z)
+            if x in (cx-4,cx+4) or z in (cz-4,cz+4):
+                b.fill(x,ground+1,z,x,base_y,z,"minecraft:stone_bricks")
     b.fill(cx-5,base_y,cz-5,cx+5,base_y,cz+5,"minecraft:stone_bricks")
     for x in (cx-4,cx+4):
         for z in (cz-4,cz+4):
@@ -874,7 +879,7 @@ def build():
     ]
     for spec in ridge_specs:
         snowy_ridge(b,*spec)
-    hilltop_lookout(b,161,24,ridge_height(161,24,12,13,17,161,24))
+    hilltop_lookout(b,161,24,ridge_height(161,24,12,13,17,161,24),12,13,17)
 
     christmas_tree(b)
 
@@ -919,8 +924,13 @@ def build():
              (38,132),(31,139),(151,126),(158,133),(74,45),(106,45),(74,136),(106,136),
              (12,45),(12,90),(12,135),(45,12),(90,12),(135,12),(169,45),(169,90),(169,135),
              (45,169),(90,169),(135,169)]
+    ridge_specs_for_trees = ridge_specs
     for i, (x, z) in enumerate(grove):
-        spruce_tree(b, x, z, 10+(i%4)*2, 3+(i%2))
+        tree_base = 2
+        for rx0, rz0, radius_x, radius_z, peak, seed in ridge_specs_for_trees:
+            if ((x-rx0)/radius_x)**2 + ((z-rz0)/radius_z)**2 < 1:
+                tree_base = max(tree_base, ridge_height(rx0,rz0,radius_x,radius_z,peak,x,z))
+        spruce_tree(b, x, z, 10+(i%4)*2, 3+(i%2), base_y=tree_base)
 
     # Formal planters and rest benches near the routes, without blocking them.
     for i, (x, z) in enumerate([(39,68),(141,68),(39,112),(141,112),(68,39),(112,39),
