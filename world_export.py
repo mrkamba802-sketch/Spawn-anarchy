@@ -163,7 +163,9 @@ def _make_chunk(builder, chunk_x: int, chunk_z: int, reverse_palette: dict[int, 
     heights_motion = [0] * 256
     heights_motion_no_leaves = [0] * 256
 
-    for section_y in (4, 5):
+    first_section = WORLD_BASE_Y // 16
+    last_section = (WORLD_BASE_Y + builder_h(builder) - 1) // 16
+    for section_y in range(first_section, last_section + 1):
         section = _make_section(builder, chunk_x, chunk_z, section_y, reverse_palette)
         if section is not None:
             sections.append(section.value)
@@ -282,8 +284,11 @@ def _dimension_end() -> Tag:
     ])
 
 
-def _level_dat(level_name: str, region_size: int) -> bytes:
+def _level_dat(level_name: str, region_size: int, builder) -> bytes:
     now_ms = int(time.time() * 1000)
+    spawn_x, spawn_y, spawn_z = getattr(builder, 'spawn', (50, WORLD_BASE_Y + 4, 70))
+    border_x, border_z = getattr(builder, 'border_center', (builder.W / 2, builder.L / 2))
+    border_size = getattr(builder, 'border_size', min(builder.W, builder.L) - 10)
     world_gen = [
         T(1, "bonus_chest", 0),
         T(1, "generate_features", 0),
@@ -318,18 +323,18 @@ def _level_dat(level_name: str, region_size: int) -> bytes:
         T(3, "rainTime", 0),
         T(3, "thunderTime", 0),
         T(3, "clearWeatherTime", 1000000),
-        T(3, "SpawnX", 50),
-        T(3, "SpawnY", WORLD_BASE_Y + 4),
-        T(3, "SpawnZ", 70),
+        T(3, "SpawnX", int(spawn_x)),
+        T(3, "SpawnY", int(spawn_y)),
+        T(3, "SpawnZ", int(spawn_z)),
         T(1, "Difficulty", 0),
         T(1, "DifficultyLocked", 1),
         T(4, "Time", 0),
         T(4, "DayTime", 6000),
         T(4, "LastPlayed", now_ms),
         T(4, "SizeOnDisk", region_size),
-        T(6, "BorderCenterX", 50.0),
-        T(6, "BorderCenterZ", 50.0),
-        T(6, "BorderSize", 112.0),
+        T(6, "BorderCenterX", float(border_x)),
+        T(6, "BorderCenterZ", float(border_z)),
+        T(6, "BorderSize", float(border_size)),
         T(6, "BorderSafeZone", 5.0),
         T(6, "BorderDamagePerBlock", 0.2),
         T(6, "BorderWarningBlocks", 5.0),
@@ -358,13 +363,13 @@ def export_world(builder, out_dir: Path) -> Path:
     region = _region_file(builder)
     (world_dir / "region" / "r.0.0.mca").write_bytes(region)
     (world_dir / "session.lock").write_bytes(struct.pack(">q", int(time.time() * 1000)))
-    (world_dir / "level.dat").write_bytes(_level_dat("Snowpine Winter Hub", len(region)))
+    (world_dir / "level.dat").write_bytes(_level_dat("Snowpine Winter Hub", len(region), builder))
 
-    archive = out_dir / "Snowpine_Winter_Spawn_1.21.4.zip"
+    archive = out_dir / "Snowpine_Winter_Spawn.zip"
     if archive.exists():
         archive.unlink()
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for path in sorted(world_dir.rglob("*")):
             if path.is_file():
-                zf.write(path, path.relative_to(world_dir).as_posix())
+                zf.write(path, (Path(WORLD_NAME) / path.relative_to(world_dir)).as_posix())
     return archive
