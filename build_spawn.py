@@ -686,6 +686,101 @@ def sleigh_display(b, cx=74, cz=132):
         b.set(x,8,cz-2,"minecraft:lantern[hanging=false]")
 
 
+
+def preview_iso(b, path):
+    """Render a lightweight isometric voxel preview to show building height."""
+    from PIL import Image, ImageDraw
+
+    tile_w, tile_h, vertical = 4, 2, 2.7
+    margin = 96
+    width = int((W+L)*tile_w/2 + margin*2)
+    height = int((W+L)*tile_h/2 + H*vertical + margin*2)
+    image = Image.new("RGB", (width, height), (191, 220, 239))
+    draw = ImageDraw.Draw(image)
+
+    colors = {
+        "minecraft:bedrock": (70,70,76),
+        "minecraft:stone_bricks": (101,111,118),
+        "minecraft:polished_andesite": (132,146,155),
+        "minecraft:calcite": (220,230,232),
+        "minecraft:smooth_quartz": (236,236,230),
+        "minecraft:snow_block": (244,249,252),
+        "minecraft:snow": (251,253,255),
+        "minecraft:ice": (161,214,234),
+        "minecraft:packed_ice": (111,178,211),
+        "minecraft:blue_ice": (68,139,194),
+        "minecraft:spruce_planks": (116,83,56),
+        "minecraft:dark_oak_planks": (76,51,36),
+        "minecraft:stripped_spruce_log[axis=y]": (171,126,79),
+        "minecraft:dark_oak_log[axis=x]": (67,44,31),
+        "minecraft:spruce_leaves[persistent=true,distance=1]": (30,93,67),
+        "minecraft:light_blue_stained_glass": (120,197,225),
+        "minecraft:lantern[hanging=false]": (248,181,70),
+        "minecraft:sea_lantern": (192,230,219),
+        "minecraft:red_wool": (174,58,66),
+        "minecraft:green_wool": (45,113,78),
+        "minecraft:white_wool": (247,245,232),
+        "minecraft:blue_wool": (65,123,180),
+        "minecraft:yellow_wool": (235,194,71),
+        "minecraft:bricks": (143,78,62),
+        "minecraft:amethyst_block": (155,104,181),
+        "minecraft:gold_block": (235,190,67),
+        "minecraft:dark_oak_log[axis=x]": (66,43,32),
+    }
+    reverse = {idx: state for state, idx in b.palette.items()}
+    heights = [[0 for _ in range(L)] for _ in range(W)]
+    tops = [["minecraft:air" for _ in range(L)] for _ in range(W)]
+    max_y = 0
+
+    for x in range(W):
+        for z in range(L):
+            for y in range(H-1, -1, -1):
+                idx = b.get(x,y,z)
+                if idx:
+                    heights[x][z] = y
+                    tops[x][z] = reverse[idx]
+                    max_y = max(max_y, y)
+                    break
+
+    offset_x = width/2
+    offset_y = margin + max_y*vertical
+    def shade(rgb, factor):
+        return tuple(max(0,min(255,int(c*factor))) for c in rgb)
+
+    cells = [(x+z,x,z) for x in range(W) for z in range(L)]
+    cells.sort()
+    for _,x,z in cells:
+        y = heights[x][z]
+        state = tops[x][z]
+        if state == "minecraft:air":
+            continue
+        sx = offset_x + (x-z)*tile_w/2
+        sy = offset_y + (x+z)*tile_h/2 - y*vertical
+        top = (sx,sy)
+        left = (sx-tile_w/2,sy+tile_h/2)
+        bottom = (sx,sy+tile_h)
+        right = (sx+tile_w/2,sy+tile_h/2)
+        color = colors.get(state,(165,178,187))
+
+        # Exposed right/east face.
+        nh = heights[x+1][z] if x+1 < W else 0
+        diff = max(0,y-nh)
+        if diff:
+            drop = diff*vertical
+            draw.polygon([right,bottom,(bottom[0],bottom[1]+drop),(right[0],right[1]+drop)],
+                         fill=shade(color,0.70))
+        # Exposed left/south face.
+        nh = heights[x][z+1] if z+1 < L else 0
+        diff = max(0,y-nh)
+        if diff:
+            drop = diff*vertical
+            draw.polygon([bottom,left,(left[0],left[1]+drop),(bottom[0],bottom[1]+drop)],
+                         fill=shade(color,0.82))
+        draw.polygon([top,right,bottom,left],fill=color)
+
+    draw.rectangle((0,0,width-1,height-1),outline=(55,75,91),width=4)
+    image.save(path)
+
 def build():
     b = Builder()
     ground_and_roads(b)
@@ -795,6 +890,7 @@ def build():
     metadata["archive"] = archive.name
     (OUT/"spawn_points.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     preview(b,OUT/"winter_spawn_preview.png")
+    preview_iso(b,OUT/"winter_spawn_preview_iso.png")
     return metadata,archive
 
 
