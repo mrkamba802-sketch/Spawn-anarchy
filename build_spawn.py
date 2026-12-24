@@ -985,7 +985,7 @@ def alpine_house(b,cx,cz,hw=7,hd=7,style="inn",front="south"):
         b.set(cx-2,4,cz-3,"minecraft:anvil")
     elif style=="chapel":
         b.set(cx,4,cz-3,"minecraft:bell[attachment=floor,facing=north,powered=false]")
-        b.fill(cx-2,4,cz+2,cx+2,4,cz+2,"minecraft:carpet")
+        b.fill(cx-2,4,cz+2,cx+2,4,cz+2,"minecraft:white_carpet")
     elif style=="fisher":
         b.set(cx-3,4,cz-3,"minecraft:barrel[facing=up,open=false]")
         b.set(cx-2,4,cz-3,"minecraft:barrel[facing=up,open=false]")
