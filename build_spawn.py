@@ -359,12 +359,6 @@ def ground_and_roads(b):
     build_terrain(b)
 
 
-,8):
-        for x in (7,W-8):
-            b.fill(x-1,3,z-1,x+1,4,z+1,"minecraft:stone_bricks")
-            b.set(x,5,z,"minecraft:lantern[hanging=false]")
-
-
 def ridge_height(cx,cz,rx,rz,peak,x,z):
     nx=(x-cx)/rx
     nz=(z-cz)/rz
