@@ -774,98 +774,112 @@ def sleigh_display(b, cx=74, cz=132):
 
 
 
-def preview_iso(b, path):
-    """Render a lightweight isometric voxel preview to show building height."""
-    from PIL import Image, ImageDraw
+def preview_iso(b,path):
+    """Render visible voxel faces in isometric projection to inspect real building massing."""
+    from PIL import Image,ImageDraw
 
-    tile_w, tile_h, vertical = 4, 2, 2.7
-    margin = 96
-    width = int((W+L)*tile_w/2 + margin*2)
-    height = int((W+L)*tile_h/2 + H*vertical + margin*2)
-    image = Image.new("RGB", (width, height), (191, 220, 239))
-    draw = ImageDraw.Draw(image)
-
-    colors = {
-        "minecraft:bedrock": (70,70,76),
-        "minecraft:stone_bricks": (101,111,118),
-        "minecraft:polished_andesite": (132,146,155),
-        "minecraft:calcite": (220,230,232),
-        "minecraft:smooth_quartz": (236,236,230),
-        "minecraft:snow_block": (244,249,252),
-        "minecraft:snow": (251,253,255),
-        "minecraft:ice": (161,214,234),
-        "minecraft:packed_ice": (111,178,211),
-        "minecraft:blue_ice": (68,139,194),
-        "minecraft:spruce_planks": (116,83,56),
-        "minecraft:dark_oak_planks": (76,51,36),
-        "minecraft:stripped_spruce_log[axis=y]": (171,126,79),
-        "minecraft:dark_oak_log[axis=x]": (67,44,31),
-        "minecraft:spruce_leaves[persistent=true,distance=1]": (30,93,67),
-        "minecraft:light_blue_stained_glass": (120,197,225),
-        "minecraft:lantern[hanging=false]": (248,181,70),
-        "minecraft:sea_lantern": (192,230,219),
-        "minecraft:red_wool": (174,58,66),
-        "minecraft:green_wool": (45,113,78),
-        "minecraft:white_wool": (247,245,232),
-        "minecraft:blue_wool": (65,123,180),
-        "minecraft:yellow_wool": (235,194,71),
-        "minecraft:bricks": (143,78,62),
-        "minecraft:amethyst_block": (155,104,181),
-        "minecraft:gold_block": (235,190,67),
-        "minecraft:dark_oak_log[axis=x]": (66,43,32),
+    tw,th,vertical=5,2.5,3.8
+    margin=100
+    width=int((W+L)*tw/2+margin*2)
+    height=int((W+L)*th/2+H*vertical+margin*2)
+    image=Image.new("RGB",(width,height),(177,207,230))
+    draw=ImageDraw.Draw(image)
+    colors={
+        "minecraft:bedrock":(65,67,72),
+        "minecraft:stone_bricks":(101,108,112),
+        "minecraft:stone_brick_slab":(112,119,124),
+        "minecraft:polished_andesite":(133,145,151),
+        "minecraft:calcite":(226,233,235),
+        "minecraft:smooth_quartz":(235,236,230),
+        "minecraft:quartz_block":(245,242,230),
+        "minecraft:snow_block":(246,250,252),
+        "minecraft:snow":(250,253,255),
+        "minecraft:powder_snow":(243,250,255),
+        "minecraft:ice":(159,216,238),
+        "minecraft:packed_ice":(113,181,214),
+        "minecraft:blue_ice":(68,144,195),
+        "minecraft:spruce_planks":(119,83,55),
+        "minecraft:dark_oak_planks":(73,48,34),
+        "minecraft:dark_oak_log":(58,39,29),
+        "minecraft:stripped_spruce_log":(171,126,79),
+        "minecraft:spruce_stairs":(91,62,41),
+        "minecraft:dark_oak_stairs":(60,40,28),
+        "minecraft:spruce_leaves":(28,88,64),
+        "minecraft:flowering_azalea_leaves":(63,125,83),
+        "minecraft:light_blue_stained_glass":(110,189,220),
+        "minecraft:yellow_stained_glass":(229,178,70),
+        "minecraft:orange_stained_glass":(207,122,53),
+        "minecraft:lime_stained_glass":(112,173,88),
+        "minecraft:blue_wool":(62,115,174),
+        "minecraft:red_wool":(175,58,66),
+        "minecraft:green_wool":(48,112,76),
+        "minecraft:yellow_wool":(232,190,69),
+        "minecraft:purple_wool":(124,67,159),
+        "minecraft:cyan_wool":(41,148,158),
+        "minecraft:white_wool":(246,244,233),
+        "minecraft:amethyst_block":(149,99,177),
+        "minecraft:sea_lantern":(193,229,218),
+        "minecraft:gold_block":(239,193,65),
+        "minecraft:bricks":(144,75,60),
+        "minecraft:stone":(91,100,107),
+        "minecraft:andesite":(116,126,132),
+        "minecraft:packed_mud":(119,91,69),
+        "minecraft:dead_bush":(128,113,72),
+        "minecraft:oak_log":(117,86,56),
+        "minecraft:glowstone":(237,188,93),
+        "minecraft:lantern":(246,178,69),
+        "minecraft:sea_lantern":(193,229,218),
+        "minecraft:glass":(174,217,231),
+        "minecraft:polished_blackstone":(57,57,65),
     }
-    reverse = {idx: state for state, idx in b.palette.items()}
-    heights = [[0 for _ in range(L)] for _ in range(W)]
-    tops = [["minecraft:air" for _ in range(L)] for _ in range(W)]
-    max_y = 0
-
-    for x in range(W):
-        for z in range(L):
-            for y in range(H-1, -1, -1):
-                idx = b.get(x,y,z)
-                if idx:
-                    heights[x][z] = y
-                    tops[x][z] = reverse[idx]
-                    max_y = max(max_y, y)
-                    break
-
-    offset_x = width/2
-    offset_y = margin + max_y*vertical
-    def shade(rgb, factor):
+    reverse={idx:state for state,idx in b.palette.items()}
+    material_cache={}
+    def material_color(state):
+        material=state.split("[",1)[0]
+        if material in material_cache:
+            return material_cache[material]
+        color=colors.get(material,(157,170,181))
+        material_cache[material]=color
+        return color
+    def shade(rgb,factor):
         return tuple(max(0,min(255,int(c*factor))) for c in rgb)
 
-    cells = [(x+z,x,z) for x in range(W) for z in range(L)]
-    cells.sort()
-    for _,x,z in cells:
-        y = heights[x][z]
-        state = tops[x][z]
-        if state == "minecraft:air":
-            continue
-        sx = offset_x + (x-z)*tile_w/2
-        sy = offset_y + (x+z)*tile_h/2 - y*vertical
-        top = (sx,sy)
-        left = (sx-tile_w/2,sy+tile_h/2)
-        bottom = (sx,sy+tile_h)
-        right = (sx+tile_w/2,sy+tile_h/2)
-        color = colors.get(state,(165,178,187))
+    # Keep only solid blocks, then draw from far back to near front.
+    blocks=[]
+    for idx,value in enumerate(b.blocks):
+        if value:
+            x=idx%W
+            z=(idx//W)%L
+            y=idx//(W*L)
+            blocks.append((x+z,y,x,y,z,value))
+    blocks.sort()
+    ox=width/2
+    oy=margin+H*vertical
+    for _,y,x,z,value in blocks:
+        state=reverse[value]
+        color=material_color(state)
+        sx=ox+(x-z)*tw/2
+        sy=oy+(x+z)*th/2-y*vertical
+        top=(sx,sy)
+        right=(sx+tw/2,sy+th/2)
+        bottom=(sx,sy+th)
+        left=(sx-tw/2,sy+th/2)
 
-        # Exposed right/east face.
-        nh = heights[x+1][z] if x+1 < W else 0
-        diff = max(0,y-nh)
-        if diff:
-            drop = diff*vertical
+        # East-facing side: visible only when the neighbouring voxel is empty.
+        if x+1>=W or b.get(x+1,y,z)==0:
+            drop=vertical
             draw.polygon([right,bottom,(bottom[0],bottom[1]+drop),(right[0],right[1]+drop)],
-                         fill=shade(color,0.70))
-        # Exposed left/south face.
-        nh = heights[x][z+1] if z+1 < L else 0
-        diff = max(0,y-nh)
-        if diff:
-            drop = diff*vertical
+                         fill=shade(color,0.66))
+        # South-facing side.
+        if z+1>=L or b.get(x,y,z+1)==0:
+            drop=vertical
             draw.polygon([bottom,left,(left[0],left[1]+drop),(bottom[0],bottom[1]+drop)],
-                         fill=shade(color,0.82))
-        draw.polygon([top,right,bottom,left],fill=color)
+                         fill=shade(color,0.79))
+        # Top face.
+        if y+1>=H or b.get(x,y+1,z)==0:
+            draw.polygon([top,right,bottom,left],fill=color)
 
-    draw.rectangle((0,0,width-1,height-1),outline=(55,75,91),width=4)
+    draw.rectangle((0,0,width-1,height-1),outline=(42,61,78),width=4)
     image.save(path)
 
 
