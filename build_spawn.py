@@ -1102,7 +1102,7 @@ def build():
         "case_positions":[{"x":x+WORLD_OFFSET,"y":BASE_Y+14,"z":z+WORLD_OFFSET} for x,z in case_slots],
         "npc_positions":[
             {"x":(x+3 if x<90 else x-3)+WORLD_OFFSET,
-             "y":BASE_Y+terrace_level(x,z)+4,
+             "y":BASE_Y+terrace_level(x,z)+5,
              "z":z+WORLD_OFFSET,
              "facing":"east" if x<90 else "west"} for x,z in npc_slots
         ],
