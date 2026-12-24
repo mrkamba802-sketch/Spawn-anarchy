@@ -666,20 +666,25 @@ def lamp(b, x, z, tall=False):
     b.fill(x-1, 2, z-1, x+1, 2, z+1, "minecraft:stone_bricks")
 
 
-def frozen_pond(b, cx=45, cz=120):
-    for z in range(cz-13, cz+14):
-        for x in range(cx-18, cx+19):
-            q = ((x-cx)/18)**2 + ((z-cz)/13)**2
-            if q <= 1:
-                if q > .88: block = "minecraft:stone_bricks"
-                elif q > .76: block = "minecraft:packed_ice"
-                else: block = "minecraft:blue_ice" if (x+z)%5 else "minecraft:ice"
-                b.set(x, 2, z, block)
-    b.fill(cx-6, 3, cz-15, cx+6, 3, cz-13, "minecraft:spruce_planks")
-    for x in range(cx-6, cx+7, 3):
-        b.fill(x, 4, cz-15, x, 6, cz-15, "minecraft:oak_fence")
-    for x,z in [(cx-14,cz-8),(cx+14,cz+8),(cx-13,cz+7),(cx+12,cz-8)]:
-        spruce_tree(b,x,z,8,3)
+def frozen_pond(b,cx=82,cz=126):
+    # A natural oval pond with layered ice, stone edges and little snow banks.
+    for z in range(cz-13,cz+14):
+        for x in range(cx-18,cx+19):
+            q=((x-cx)/18)**2+((z-cz)/13)**2
+            if q<=1:
+                if q>.90: block="minecraft:stone_bricks"
+                elif q>.78: block="minecraft:packed_ice"
+                elif (x*7+z*11)%7==0: block="minecraft:ice"
+                else: block="minecraft:blue_ice"
+                b.set(x,2,z,block)
+    # Snowy stepping stones and frozen reeds along the shoreline.
+    for angle in range(0,360,30):
+        a=math.radians(angle)
+        x,z=round(cx+17*math.cos(a)),round(cz+12*math.sin(a))
+        b.set(x,3,z,"minecraft:snow_block")
+        b.set(x+1,3,z,"minecraft:dead_bush")
+    for dx,dz in [(-14,-8),(14,8),(-13,7),(12,-8)]:
+        spruce_tree(b,cx+dx,cz+dz,8,3)
 
 
 def preview(b, path):
@@ -1235,15 +1240,15 @@ def build():
     # A music pavilion, clock tower and frozen pond form three distant landmarks.
     music_stage(b,70,48)
     clock_tower(b,116,49)
-    frozen_pond(b,54,119)
-    wooden_bridge(b,54,104,length=19)
-    sleigh_display(b,74,132)
+    frozen_pond(b,82,126)
+    wooden_bridge(b,82,111,length=19)
+    sleigh_display(b,112,132)
 
     # Raised gardens and terraces soften the transition from plaza to streets.
-    terrace_garden(b,39,68,base=2)
-    terrace_garden(b,141,68,base=2)
-    terrace_garden(b,39,113,base=2)
-    terrace_garden(b,141,113,base=2)
+    planter(b,62,60,radius=3,variant=1)
+    planter(b,118,60,radius=3,variant=2)
+    planter(b,62,128,radius=3,variant=3)
+    planter(b,118,128,radius=3,variant=4)
 
     # Dense evergreen groves fill the gaps between buildings and the hillsides.
     grove=[
@@ -1287,7 +1292,7 @@ def build():
         "world_border":{"center_x":90,"center_z":90,"diameter":174},
         "case_positions":[{"x":x,"y":69,"z":z} for x,z in case_slots],
         "npc_positions":[{"x":x+3 if x<90 else x-3,"y":69,"z":z,"facing":"east" if x<90 else "west"} for x,z in west_slots+east_slots],
-        "features":["large open plaza","giant decorated Christmas tree","six distinct alpine buildings: inn, bakery, forge, chapel, fisher cabin and grand lodge","five case display points","six individual NPC chalet booths","six individual covered NPC chalets","frozen pond and bridge","spruce groves","four raised alpine ridges with rock shelves and switchback trails","hilltop timber lookout","uneven stepped terrain","wide icy promenades","warm lantern lighting and dense street decor","four colourful market kiosks","benches, raised garden terraces, ice sculptures, gift piles, music stage, clock tower, sleigh, bridge and overhead garlands"],
+        "features":["large open plaza","giant decorated Christmas tree","six distinct alpine buildings: inn, bakery, forge, chapel, fisher cabin and grand lodge","five case display points","six individual NPC chalet booths","six individual covered NPC chalets","frozen pond with a timber bridge","spruce groves","four raised alpine ridges with rock shelves and switchback trails","hilltop timber lookout","uneven stepped terrain","wide icy promenades","warm lantern lighting and dense street decor","four colourful market kiosks","benches, raised planters, ice sculptures, gift piles, music stage, clock tower, sleigh, frozen pond, timber bridge and overhead garlands"],
         "notes":["Vanilla blocks only","No sign spam","No exit to the ordinary survival world","NPC and case mechanics are connected separately through server plugins"],
         "palette_entries":len(b.palette),
         "non_air_blocks":sum(value != 0 for value in b.blocks),
