@@ -3,7 +3,7 @@
   "minecraft_java": "1.21.4+",
   "schematic_format": "Sponge Schematic v2",
   "dimensions": {"width": 101, "height": 32, "length": 101},
-  "paste_origin": "The schematic's south-west-bottom corner is the paste origin (relative 0,0,0).",
+  "paste_origin": "The schematic's north-west-bottom corner is the paste origin (relative 0,0,0).",
   "spawn": {"x": 50, "y": 4, "z": 70},
   "case_display_stands": [
     {"x": 43, "y": 3, "z": 14, "type": "decorative_pedestal"},
