@@ -10,8 +10,8 @@ replacements = [
         '    for section_y in range(first_section, last_section + 1):\n'
     ),
     (
-        'def _level_dat(level_name: str, archive_size: int) -> bytes:\n',
-        'def _level_dat(level_name: str, archive_size: int, builder) -> bytes:\n'
+        'def _level_dat(level_name: str, region_size: int) -> bytes:\n',
+        'def _level_dat(level_name: str, region_size: int, builder) -> bytes:\n'
     ),
     (
         '    now_ms = int(time.time() * 1000)\n    world_gen = [\n',
