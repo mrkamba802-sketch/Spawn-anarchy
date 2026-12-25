@@ -25,7 +25,7 @@ class Builder:
         self.W, self.H, self.L = W, H, L
         self.palette = {"minecraft:air": 0}
         self.blocks = array("I", [0]) * (W * H * L)
-        self.spawn = (CX + WORLD_OFFSET, BASE_Y + 7, 162 + WORLD_OFFSET)
+        self.spawn = (CX + WORLD_OFFSET, BASE_Y + 9, 162 + WORLD_OFFSET)
         self.border_center = (W//2 + WORLD_OFFSET, L//2 + WORLD_OFFSET)
         self.border_size = 224.0
 
@@ -865,6 +865,9 @@ def frozen_pond(b,cx=90,cz=137):
         for x in range(cx-16,cx+17):
             q=((x-cx)/16)**2+((z-cz)/11)**2
             if q<=1:
+                # Cut through the hillside to expose the frozen lake surface at Y=2.
+                for y in range(3,30):
+                    b.set(x,y,z,"minecraft:air")
                 if q>.9: block="minecraft:stone_bricks"
                 elif q>.78: block="minecraft:packed_ice"
                 elif (x*7+z*11)%6==0: block="minecraft:ice"
@@ -1360,8 +1363,6 @@ def build():
                 local.set(x+2,y+2,z,"minecraft:lantern[hanging=false]")
 
     # Secondary focal point: a formal frozen fountain on the clock-tower terrace.
-    fountain_level=terrain_height_at(126,58)
-    frozen_fountain(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,fountain_level-2),126,58)
 
     # The ceremonial centre remains broad and mostly level; the town rises around it.
     christmas_tree(local)
@@ -1383,7 +1384,7 @@ def build():
     case_slots=[(70,24),(80,24),(90,24),(100,24),(110,24)]
     hall_level=terrace_level(90,24)
     crystal_hall(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,hall_level-2),90,24,case_slots)
-    crystal_hall_interior(local,90,24)
+    crystal_hall_interior(PlacedBuilder(b,WORLD_OFFSET,WORLD_OFFSET,hall_level-2),90,24)
     case_palace_approach(local,90,24)
 
     # Six NPC shops each stand on a different raised side terrace.
@@ -1420,10 +1421,11 @@ def build():
 
     # Frozen pond and timber bridge sit in the lower southern valley.
     frozen_pond(local,90,137)
-    wooden_bridge(local,90,137,19)
+    wooden_bridge(local,90,128,19)
+    frozen_fountain(local,90,137)
     # Eastern glacier landmark: frozen waterfall, lake and walk-in crystal cave.
     glacier_waterfall(local,165,132)
-    glacier_bridge(local,165,132,19,10)
+    glacier_bridge(local,165,122,29,10)
     terrain_path(local,145,126,151,131,5,"minecraft:packed_ice")
 
     # Main arrival gate stands on its own raised landing; the spawn point is directly beyond it.
@@ -1483,7 +1485,7 @@ def build():
         "minecraft_java":"1.21.4+",
         "world_folder":"Snowpine_Winter_Spawn",
         "dimensions":{"width":W,"height":H,"length":L},
-        "world_spawn":{"x":90+WORLD_OFFSET,"y":BASE_Y+7,"z":162+WORLD_OFFSET},
+        "world_spawn":{"x":90+WORLD_OFFSET,"y":BASE_Y+9,"z":162+WORLD_OFFSET},
         "world_border":{"center_x":W//2+WORLD_OFFSET,"center_z":L//2+WORLD_OFFSET,"diameter":224},
         "case_positions":[{"x":x+WORLD_OFFSET,"y":BASE_Y+20,"z":z+WORLD_OFFSET} for x,z in case_slots],
         "npc_positions":[
@@ -1499,6 +1501,8 @@ def build():
             "separate raised glass-and-timber case hall with five display bays",
             "six individually decorated NPC shops on raised side streets",
             "market carts, timber street arches, firewood stacks, barrels and garden details",
+            "architectural balconies, stone facade buttresses, roof finials and flower boxes",
+            "glacier bridge, sculpted cliff strata, snow cornices and polished crystal hall interior",
             "glacier bridge, sculpted cliff strata, snow cornices and enhanced crystal hall interior",
             "stair roads, retaining walls, monumental case-hall staircase and terraced approaches",
             "house balconies, window boxes, timber buttresses and decorated gable crests",
