@@ -141,10 +141,11 @@ def terrain_height_at(x,z):
 
     # Continuous high alpine walls around the valley; peaks vary along each ridge.
     ridge_lines=[
-        ("north",-16,38,34,0.2),
-        ("south",196,38,33,2.1),
-        ("west",-16,38,32,1.3),
-        ("east",196,38,35,2.8)
+        # Peak lines sit inside the map, leaving a descending snow apron at its edges.
+        ("north",4,32,34,0.2),
+        ("south",178,32,33,2.1),
+        ("west",4,32,32,1.3),
+        ("east",178,32,35,2.8)
     ]
     for side,centre,width,peak,phase in ridge_lines:
         if side in ("north","south"):
@@ -1322,7 +1323,7 @@ def sculpted_cliff_accents(b):
             elif side==2:
                 x,z=20+round(3*math.sin(t*math.pi)),24+round(t*132)
             else:
-                x,z=203-round(3*math.sin(t*math.pi)),24+round(t*132)
+                x,z=177-round(3*math.sin(t*math.pi)),24+round(t*132)
             base=terrain_height_at(x,z)
             # Stratified rock outcrops grow out of the slope.
             for j in range(3):
