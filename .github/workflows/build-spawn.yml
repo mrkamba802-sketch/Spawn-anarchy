@@ -30,18 +30,27 @@ jobs:
       - name: Build full Minecraft Java world
         run: python build_spawn.py
 
-      - name: Prepare single ZIP artifact with world folder at root
+      - name: Prepare clean import-ready world ZIP
         run: |
           mkdir -p package
-          cp -a dist/Snowpine_Winter_Spawn package/Snowpine_Winter_Spawn
-          cp dist/winter_spawn_preview.png package/winter_spawn_preview.png
-          cp dist/winter_spawn_preview_iso.png package/winter_spawn_preview_iso.png
-          cp dist/spawn_points.json package/spawn_points.json
+          test -f dist/Snowpine_Winter_Spawn.zip
+          cp dist/Snowpine_Winter_Spawn.zip package/Snowpine_Winter_Spawn.zip
 
-      - name: Upload import-ready ZIP
+      - name: Upload clean world ZIP
         uses: actions/upload-artifact@v4
         with:
           name: Snowpine_Winter_Spawn
-          path: package/**
+          path: package/Snowpine_Winter_Spawn.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload map previews and spawn coordinates separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snowpine_Preview
+          path: |
+            dist/winter_spawn_preview.png
+            dist/winter_spawn_preview_iso.png
+            dist/spawn_points.json
           if-no-files-found: error
           retention-days: 30
