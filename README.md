@@ -3,7 +3,7 @@
 Зимний многоуровневый хаб как отдельное сохранение мира Minecraft Java. WorldEdit и FAWE не нужны.
 
 ## Скачать ZIP
-Открой вкладку **Actions**, выбери последний успешный запуск **Build Snowpine winter world** и скачай artifact **Snowpine_Winter_Spawn**. Внутри ZIP лежит папка `Snowpine_Winter_Spawn/` с `level.dat` и `region/`, превью сверху, объёмное изометрическое превью и `spawn_points.json`.
+Открой вкладку **Actions**, выбери последний успешный запуск и скачай artifact **Snowpine_Winter_Spawn**. В нём лежит один чистый файл `Snowpine_Winter_Spawn.zip`; внутри — только папка мира с `level.dat` и `region/`. Превью сверху, объёмный изометрический вид и `spawn_points.json` скачиваются отдельно в artifact **Snowpine_Preview**.
 
 ## Планировка
 - низкая просторная центральная площадь с большой ёлкой и геометрическим мощением;
